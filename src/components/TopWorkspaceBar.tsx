@@ -15,7 +15,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { BillSession, SplitCalculation } from "@/types/bill";
 import { formatRupiah } from "@/lib/format";
-import KrumLogo from "@/components/KrumLogo";
+import KrumLogo, { KrumWordmark } from "@/components/KrumLogo";
 import LanguageToggle from "@/components/LanguageToggle";
 
 export type LayoutMode = "split" | "canvas" | "manage";
@@ -58,12 +58,10 @@ export default function TopWorkspaceBar({
       {/* Left: Brand + Editable Place Name + Compact Switcher */}
       <div className="flex items-center gap-2 min-w-0 flex-1">
         <KrumLogo size={26} showWordmark={false} />
-        <span
-          className="krum-desktop-only font-extrabold tracking-tight text-base leading-none shrink-0"
+        <KrumWordmark
+          className="krum-desktop-only text-base shrink-0"
           style={{ color: "var(--krum-ink)" }}
-        >
-          krum
-        </span>
+        />
 
         <span
           className="krum-desktop-only h-5 w-px shrink-0"

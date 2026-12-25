@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { X, Copy, Check, Share2, MessageSquare } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { generateQrDataUrl } from "@/lib/qr";
+import { KrumWordmark } from "@/components/KrumLogo";
 
 interface ShareDialogProps {
   open: boolean;
@@ -105,9 +106,13 @@ export default function ShareDialog({
           <div>
             <h2
               id="krum-share-dialog-title"
-              className="text-base font-extrabold tracking-tight"
+              className="text-base font-extrabold tracking-tight inline-flex items-center gap-1.5 flex-wrap"
             >
-              {t("share_dialog_title")}
+              <span>{t("share_dialog_title_prefix")}</span>
+              <KrumWordmark withMark markSize={18} className="text-base" />
+              {t("share_dialog_title_suffix") && (
+                <span>{t("share_dialog_title_suffix")}</span>
+              )}
             </h2>
             <p className="text-xs mt-0.5" style={{ color: "var(--krum-muted)" }}>
               {t("share_dialog_desc")}

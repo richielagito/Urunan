@@ -713,6 +713,8 @@
 
   /* Offscreen capture frame for html-to-image JPEG exports */
   .krum-capture-frame {
+    box-sizing: border-box;
+    display: block;
     width: 480px;
     padding: 28px;
     background-color: var(--krum-bg);
@@ -720,5 +722,14 @@
     background-size: 24px 24px;
     font-family: var(--font-sans);
     color: var(--krum-ink);
+  }
+
+  .krum-capture-frame *,
+  .krum-capture-frame .krum-card {
+    box-shadow: none !important;
+  }
+
+  .krum-capture-frame .krum-card {
+    border: 1.5px solid var(--krum-border);
   }
 }

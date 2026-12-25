@@ -1,8 +1,9 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import { Sparkles, Receipt, Users, Share2, Copy, Plus, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Sparkles, Receipt, Users, Share2, ArrowRight, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useKrumStore } from "@/hooks/useKrumStore";
-import KrumLogo from "@/components/KrumLogo";
+import KrumLogo, { KrumWordmark } from "@/components/KrumLogo";
 import LanguageToggle from "@/components/LanguageToggle";
 import TopWorkspaceBar, { type LayoutMode } from "@/components/TopWorkspaceBar";
 import WorkspaceSidebar, { type SidebarTab } from "@/components/WorkspaceSidebar";
@@ -13,6 +14,7 @@ type MobileView = "canvas" | SidebarTab;
 
 export default function WorkspacePage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const store = useKrumStore();
 
   const [layoutMode, setLayoutMode] = useState<LayoutMode>("split");
@@ -25,12 +27,13 @@ export default function WorkspacePage() {
   const toastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (store.isReadOnly) return;
     try {
       window.localStorage.setItem("krum_has_visited", "true");
     } catch {
       // Ignore storage errors
     }
-  }, []);
+  }, [store.isReadOnly]);
 
   useEffect(() => {
     return () => {
@@ -120,25 +123,68 @@ export default function WorkspacePage() {
             {t("expand_hint")}
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                store.cloneSharedBill();
-                notify(t("duplicate_edit_btn"));
-              }}
-              className="krum-btn-primary py-2.5 px-4 text-xs inline-flex items-center justify-center gap-1.5"
+          {/* Viral Marketing Promo Card */}
+          <div
+            className="krum-card p-5 text-center flex flex-col items-center gap-3"
+            style={{ borderRadius: 24 }}
+          >
+            <span className="krum-badge krum-badge-sultan">
+              {t("readonly_promo_badge")}
+            </span>
+
+            <KrumLogo size={26} />
+
+            <h2
+              className="text-base font-extrabold tracking-tight leading-snug"
+              style={{ color: "var(--krum-ink)" }}
             >
-              <Copy className="size-3.5" />
-              <span>{t("duplicate_edit_btn")}</span>
-            </button>
+              {t("readonly_promo_title")}
+            </h2>
+
+            <p
+              className="text-xs leading-relaxed max-w-sm"
+              style={{ color: "var(--krum-muted)" }}
+            >
+              <span>{t("readonly_promo_desc_prefix")} </span>
+              <KrumWordmark
+                className="text-xs"
+                style={{ color: "var(--krum-ink)" }}
+              />
+              <span> {t("readonly_promo_desc_suffix")}</span>
+            </p>
+
             <button
               type="button"
               onClick={() => store.createNewBill(t("new_bill_default"))}
-              className="krum-btn-secondary py-2.5 px-4 text-xs inline-flex items-center justify-center gap-1.5"
+              className="krum-btn-primary w-full py-2.5 px-5 text-xs inline-flex items-center justify-center gap-1.5"
             >
-              <Plus className="size-3.5" />
-              <span>{t("create_new_bill_btn")}</span>
+              <span>{t("readonly_promo_cta_prefix")}</span>
+              <KrumWordmark className="text-xs" />
+              <span>{t("readonly_promo_cta_suffix")}</span>
+              <ArrowRight className="size-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  window.localStorage.removeItem("krum_has_visited");
+                } catch {
+                  // Ignore storage errors
+                }
+                navigate("/");
+              }}
+              className="bg-transparent border-0 text-xs font-semibold cursor-pointer inline-flex items-center gap-1"
+              style={{ color: "var(--krum-muted)" }}
+            >
+              <span>{t("readonly_promo_learn_prefix")}</span>
+              <KrumWordmark
+                className="text-xs"
+                style={{ color: "var(--krum-ink)" }}
+              />
+              {t("readonly_promo_learn_suffix") && (
+                <span>{t("readonly_promo_learn_suffix")}</span>
+              )}
             </button>
           </div>
         </div>

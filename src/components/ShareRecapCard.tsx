@@ -3,7 +3,7 @@ import { Copy, Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { BillSession, SplitCalculation } from "@/types/bill";
 import { formatRupiah, formatShortDate } from "@/lib/format";
-import KrumLogo from "@/components/KrumLogo";
+import KrumLogo, { KrumWordmark } from "@/components/KrumLogo";
 import ParticipantBreakdownRow from "@/components/ParticipantBreakdownRow";
 
 interface ShareRecapCardProps {
@@ -13,6 +13,7 @@ interface ShareRecapCardProps {
   defaultExpanded?: boolean;
   showBrandHeader?: boolean;
   showWatermark?: boolean;
+  isStaticExport?: boolean;
   actionSlot?: React.ReactNode;
   onCopyPayment?: (text: string) => void;
 }
@@ -24,6 +25,7 @@ export default function ShareRecapCard({
   defaultExpanded = false,
   showBrandHeader = false,
   showWatermark = false,
+  isStaticExport = false,
   actionSlot,
   onCopyPayment,
 }: ShareRecapCardProps) {
@@ -181,7 +183,7 @@ export default function ShareRecapCard({
               {bill.paymentNote.trim() || "—"}
             </div>
           </div>
-          {bill.paymentNote.trim() && (
+          {!isStaticExport && bill.paymentNote.trim() && (
             <button
               type="button"
               onClick={handleCopyPay}
@@ -203,13 +205,20 @@ export default function ShareRecapCard({
 
       {showWatermark && (
         <div
-          className="text-center mt-4 pt-2 text-xs font-medium"
+          className="text-center mt-4 pt-2.5 text-xs font-medium inline-flex items-center justify-center gap-1 flex-wrap w-full"
           style={{
             borderTop: "1px dashed var(--krum-border)",
             color: "var(--krum-muted)",
           }}
         >
-          {t("share_watermark")}
+          <span>{t("share_watermark_prefix")}</span>
+          <KrumWordmark
+            withMark
+            markSize={15}
+            className="text-xs mx-0.5"
+            style={{ color: "var(--krum-ink)" }}
+          />
+          <span>· {t("share_watermark_suffix")}</span>
         </div>
       )}
     </div>

@@ -207,7 +207,14 @@ export default function WorkspaceSidebar({
     const filename = `${slug}-recap.jpg`;
 
     try {
-      const dataUrl = await toJpeg(captureRef.current, {
+      const node = captureRef.current;
+      const dataUrl = await toJpeg(node, {
+        width: node.offsetWidth,
+        height: node.offsetHeight,
+        style: {
+          margin: "0",
+          transform: "none",
+        },
         quality: 0.95,
         backgroundColor: "#F5F4F0",
         cacheBust: true,
@@ -414,6 +421,7 @@ export default function WorkspaceSidebar({
             showBrandHeader
             defaultExpanded
             showWatermark
+            isStaticExport
           />
         </div>
       </div>

@@ -3,7 +3,7 @@ import { ArrowRight, Pointer, ScanText, ShieldCheck, Share2 } from "lucide-react
 import { useTranslation } from "react-i18next";
 import { createStarterBill } from "@/hooks/useKrumStore";
 import { calculateSplit } from "@/lib/splitMath";
-import KrumLogo from "@/components/KrumLogo";
+import KrumLogo, { KrumWordmark } from "@/components/KrumLogo";
 import LanguageToggle from "@/components/LanguageToggle";
 import ShareRecapCard from "@/components/ShareRecapCard";
 
@@ -68,10 +68,15 @@ export default function LandingPage() {
                 style={{ color: "var(--krum-muted)" }}
               >
                 <strong
-                  className="not-italic font-sans text-sm font-bold"
+                  className="not-italic font-sans text-sm font-bold inline-flex items-center"
                   style={{ color: "var(--krum-ink)" }}
                 >
-                  {t("dict_word")}
+                  <span>/</span>
+                  <KrumWordmark
+                    className="not-italic text-sm"
+                    style={{ color: "var(--krum-ink)" }}
+                  />
+                  <span>/</span>
                 </strong>
                 <span>({t("dict_pos")})</span>
                 <span>— {t("dict_meaning")}</span>
@@ -88,10 +93,12 @@ export default function LandingPage() {
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
                 to="/app"
-                className="krum-btn-primary px-6 py-3.5 text-sm inline-flex items-center gap-2 no-underline"
+                className="krum-btn-primary px-6 py-3.5 text-sm inline-flex items-center gap-1.5 no-underline"
               >
-                <span>{t("landing_cta")}</span>
-                <ArrowRight className="size-4" />
+                <span>{t("landing_cta_prefix")}</span>
+                <KrumWordmark className="text-sm" />
+                <span>{t("landing_cta_suffix")}</span>
+                <ArrowRight className="size-4 ml-0.5" />
               </Link>
             </div>
           </div>
@@ -145,7 +152,16 @@ export default function LandingPage() {
           color: "var(--krum-muted)",
         }}
       >
-        <span>&copy; {new Date().getFullYear()} Krum. All rights reserved.</span>
+        <span className="inline-flex items-center">
+          <span>&copy; {new Date().getFullYear()}&nbsp;</span>
+          <KrumWordmark
+            withMark
+            markSize={14}
+            className="text-xs"
+            style={{ color: "var(--krum-ink)" }}
+          />
+          <span>. All rights reserved.</span>
+        </span>
         <span>
           Made by{" "}
           <a
