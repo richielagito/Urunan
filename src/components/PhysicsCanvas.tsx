@@ -52,13 +52,19 @@ interface LinkElements {
   beadHit: SVGCircleElement;
 }
 
+interface GestureEventLike extends UIEvent {
+  scale: number;
+  clientX: number;
+  clientY: number;
+}
+
 const VIRTUAL_CENTER = 1000;
 const ITEM_WIDTH = 176;
 const ITEM_HEIGHT = 48;
 const FRIEND_MIN_WIDTH = 144;
 const FRIEND_HEIGHT = 58;
-const MIN_ZOOM = 0.45;
-const MAX_ZOOM = 2.2;
+const MIN_ZOOM = 0.35;
+const MAX_ZOOM = 2.5;
 const FIT_MAX_ZOOM = 1.05;
 
 function getParticipantPillWidth(name: string, totalLabel: string): number {
@@ -241,6 +247,17 @@ export default function PhysicsCanvas({
     hoverFriendId: null,
     aboutToClear: false,
   });
+
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchRef = useRef<{
+    active: boolean;
+    startDist: number;
+    startZoom: number;
+    startPanX: number;
+    startPanY: number;
+    startMidX: number;
+    startMidY: number;
+  } | null>(null);
 
   // Measure canvas cleanly with ResizeObserver
   useEffect(() => {
@@ -553,7 +570,7 @@ export default function PhysicsCanvas({
     };
   }, [dimensions.width, dimensions.height, paintGraphDom, fitToView]);
 
-  // Non-passive wheel zoom listener
+  // Non-passive wheel, trackpad pinch, Safari gesture, and multi-touch guards
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
@@ -562,23 +579,83 @@ export default function PhysicsCanvas({
       e.preventDefault();
       const curZoom = zoomRef.current;
       const curPan = panRef.current;
-      const factor = e.deltaY < 0 ? 1.07 : 1 / 1.07;
+      const factor = e.ctrlKey
+        ? Math.max(0.75, Math.min(1.33, Math.exp(-e.deltaY * 0.01)))
+        : e.deltaY < 0
+          ? 1.08
+          : 1 / 1.08;
       const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, curZoom * factor));
 
       const rect = svg.getBoundingClientRect();
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;
       const ratio = nextZoom / curZoom;
-
-      setPan({
+      const nextPan = {
         x: mx - (mx - curPan.x) * ratio,
         y: my - (my - curPan.y) * ratio,
-      });
+      };
+
+      zoomRef.current = nextZoom;
+      panRef.current = nextPan;
+      setPan(nextPan);
       setZoom(nextZoom);
     };
 
+    let gestureBaseZoom = zoomRef.current;
+    let gestureBasePan = panRef.current;
+    let gestureAnchorX = 0;
+    let gestureAnchorY = 0;
+
+    const handleGestureStart = (rawEvent: Event) => {
+      const e = rawEvent as GestureEventLike;
+      e.preventDefault();
+      const rect = svg.getBoundingClientRect();
+      gestureBaseZoom = zoomRef.current;
+      gestureBasePan = panRef.current;
+      gestureAnchorX = (e.clientX || rect.left + rect.width / 2) - rect.left;
+      gestureAnchorY = (e.clientY || rect.top + rect.height / 2) - rect.top;
+    };
+
+    const handleGestureChange = (rawEvent: Event) => {
+      const e = rawEvent as GestureEventLike;
+      e.preventDefault();
+      const nextZoom = Math.max(
+        MIN_ZOOM,
+        Math.min(MAX_ZOOM, gestureBaseZoom * (e.scale || 1))
+      );
+      const ratio = nextZoom / gestureBaseZoom;
+      const nextPan = {
+        x: gestureAnchorX - (gestureAnchorX - gestureBasePan.x) * ratio,
+        y: gestureAnchorY - (gestureAnchorY - gestureBasePan.y) * ratio,
+      };
+      zoomRef.current = nextZoom;
+      panRef.current = nextPan;
+      setPan(nextPan);
+      setZoom(nextZoom);
+    };
+
+    const handleGestureEnd = (rawEvent: Event) => {
+      rawEvent.preventDefault();
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (e.touches.length >= 2) {
+        e.preventDefault();
+      }
+    };
+
     svg.addEventListener("wheel", handleWheel, { passive: false });
-    return () => svg.removeEventListener("wheel", handleWheel);
+    svg.addEventListener("gesturestart", handleGestureStart, { passive: false });
+    svg.addEventListener("gesturechange", handleGestureChange, { passive: false });
+    svg.addEventListener("gestureend", handleGestureEnd, { passive: false });
+    svg.addEventListener("touchmove", handleTouchMove, { passive: false });
+    return () => {
+      svg.removeEventListener("wheel", handleWheel);
+      svg.removeEventListener("gesturestart", handleGestureStart);
+      svg.removeEventListener("gesturechange", handleGestureChange);
+      svg.removeEventListener("gestureend", handleGestureEnd);
+      svg.removeEventListener("touchmove", handleTouchMove);
+    };
   }, []);
 
   const clientToVirtual = (clientX: number, clientY: number) => {
@@ -634,11 +711,82 @@ export default function PhysicsCanvas({
     const cx = dimensions.width / 2;
     const cy = dimensions.height / 2;
     const ratio = nextZoom / curZoom;
-    setPan({
+    const nextPan = {
       x: cx - (cx - curPan.x) * ratio,
       y: cy - (cy - curPan.y) * ratio,
-    });
+    };
+    zoomRef.current = nextZoom;
+    panRef.current = nextPan;
+    setPan(nextPan);
     setZoom(nextZoom);
+  };
+
+  const cancelActiveDrag = () => {
+    const drag = dragRef.current;
+    if (previewPathRef.current) {
+      previewPathRef.current.setAttribute("d", "");
+      previewPathRef.current.style.opacity = "0";
+    }
+    if (drag.mode === "move-friend" && drag.nodeId) {
+      const node = simNodesRef.current.find((n) => n.id === drag.nodeId);
+      if (node) {
+        node.fx = null;
+        node.fy = null;
+      }
+      simulationRef.current?.alphaTarget(0);
+    }
+    dragRef.current = {
+      active: false,
+      mode: "pan",
+      nodeId: null,
+      startClientX: 0,
+      startClientY: 0,
+      startPanX: 0,
+      startPanY: 0,
+      moved: false,
+      hoverFriendId: null,
+      aboutToClear: false,
+    };
+    setHoveredFriendId(null);
+    setClearingItemId(null);
+  };
+
+  const beginPinchFromPointers = () => {
+    const pts = Array.from(activePointersRef.current.values());
+    if (pts.length < 2) return;
+    const [p1, p2] = pts;
+    const rect = svgRef.current?.getBoundingClientRect();
+    const offsetLeft = rect?.left ?? 0;
+    const offsetTop = rect?.top ?? 0;
+    const startDist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+    const startMidX = (p1.x + p2.x) / 2 - offsetLeft;
+    const startMidY = (p1.y + p2.y) / 2 - offsetTop;
+    pinchRef.current = {
+      active: true,
+      startDist,
+      startZoom: zoomRef.current,
+      startPanX: panRef.current.x,
+      startPanY: panRef.current.y,
+      startMidX,
+      startMidY,
+    };
+  };
+
+  const registerPointerDown = (
+    e: React.PointerEvent<Element>
+  ): boolean => {
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try {
+      svgRef.current?.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Synthetic or detached pointers may throw on setPointerCapture
+    }
+    if (activePointersRef.current.size >= 2) {
+      cancelActiveDrag();
+      beginPinchFromPointers();
+      return true;
+    }
+    return false;
   };
 
   const startNodeDrag = (
@@ -648,6 +796,7 @@ export default function PhysicsCanvas({
   ) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
     e.stopPropagation();
+    if (registerPointerDown(e)) return;
     dragRef.current = {
       active: true,
       mode,
@@ -660,11 +809,11 @@ export default function PhysicsCanvas({
       hoverFriendId: null,
       aboutToClear: false,
     };
-    svgRef.current?.setPointerCapture?.(e.pointerId);
   };
 
   const handleSvgPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (e.target !== svgRef.current) return;
+    if (registerPointerDown(e)) return;
     if (selectedItemId) onSelectItem(null);
     if (spotlightFriendId) setSpotlightFriendId(null);
     dragRef.current = {
@@ -679,10 +828,40 @@ export default function PhysicsCanvas({
       hoverFriendId: null,
       aboutToClear: false,
     };
-    svgRef.current?.setPointerCapture?.(e.pointerId);
   };
 
   const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    const pinch = pinchRef.current;
+    if (pinch?.active && activePointersRef.current.size >= 2) {
+      const [p1, p2] = Array.from(activePointersRef.current.values());
+      const rect = svgRef.current?.getBoundingClientRect();
+      const offsetLeft = rect?.left ?? 0;
+      const offsetTop = rect?.top ?? 0;
+      const dist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+      const scale = dist / pinch.startDist;
+      const nextZoom = Math.max(
+        MIN_ZOOM,
+        Math.min(MAX_ZOOM, pinch.startZoom * scale)
+      );
+      const midX = (p1.x + p2.x) / 2 - offsetLeft;
+      const midY = (p1.y + p2.y) / 2 - offsetTop;
+      const vx = (pinch.startMidX - pinch.startPanX) / pinch.startZoom;
+      const vy = (pinch.startMidY - pinch.startPanY) / pinch.startZoom;
+      const nextPan = {
+        x: midX - vx * nextZoom,
+        y: midY - vy * nextZoom,
+      };
+      zoomRef.current = nextZoom;
+      panRef.current = nextPan;
+      setZoom(nextZoom);
+      setPan(nextPan);
+      return;
+    }
+
     const drag = dragRef.current;
     if (!drag.active) return;
 
@@ -691,7 +870,9 @@ export default function PhysicsCanvas({
     if (Math.hypot(dx, dy) > 6) drag.moved = true;
 
     if (drag.mode === "pan") {
-      setPan({ x: drag.startPanX + dx, y: drag.startPanY + dy });
+      const nextPan = { x: drag.startPanX + dx, y: drag.startPanY + dy };
+      panRef.current = nextPan;
+      setPan(nextPan);
       return;
     }
 
@@ -763,7 +944,35 @@ export default function PhysicsCanvas({
     }
   };
 
-  const handleSvgPointerUp = () => {
+  const handleSvgPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+
+    if (pinchRef.current?.active) {
+      if (activePointersRef.current.size >= 2) {
+        beginPinchFromPointers();
+      } else {
+        pinchRef.current = null;
+        const remaining = Array.from(activePointersRef.current.values())[0];
+        if (remaining) {
+          dragRef.current = {
+            active: true,
+            mode: "pan",
+            nodeId: null,
+            startClientX: remaining.x,
+            startClientY: remaining.y,
+            startPanX: panRef.current.x,
+            startPanY: panRef.current.y,
+            moved: true,
+            hoverFriendId: null,
+            aboutToClear: false,
+          };
+        } else {
+          cancelActiveDrag();
+        }
+      }
+      return;
+    }
+
     const drag = dragRef.current;
     if (!drag.active) return;
 
@@ -1004,6 +1213,7 @@ export default function PhysicsCanvas({
         onPointerMove={handleSvgPointerMove}
         onPointerUp={handleSvgPointerUp}
         onPointerCancel={handleSvgPointerUp}
+        onLostPointerCapture={handleSvgPointerUp}
       >
         <defs>
           <filter id="krum-pill-shadow" x="-20%" y="-25%" width="140%" height="165%">

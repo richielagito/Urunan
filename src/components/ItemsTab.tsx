@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { BillSession, SplitCalculation } from "@/types/bill";
 import type { ParsedItem } from "@/lib/gemini";
@@ -14,6 +14,7 @@ interface ItemsTabProps {
   selectedItemId: string | null;
   geminiApiKey: string;
   isExpandedLayout?: boolean;
+  canDeleteBill?: boolean;
   onSelectItem: (itemId: string | null) => void;
   onRequireSettings: () => void;
   onAddItem: (name: string, price: number, quantity: number) => string;
@@ -28,6 +29,7 @@ interface ItemsTabProps {
   onSetDiscount: (value: number) => void;
   onSetOtherFees: (value: number) => void;
   onSetBillName: (value: string) => void;
+  onDeleteActiveBill?: () => void;
   onNotify: (message: string) => void;
 }
 
@@ -37,6 +39,7 @@ export default function ItemsTab({
   selectedItemId,
   geminiApiKey,
   isExpandedLayout = false,
+  canDeleteBill = false,
   onSelectItem,
   onRequireSettings,
   onAddItem,
@@ -51,6 +54,7 @@ export default function ItemsTab({
   onSetDiscount,
   onSetOtherFees,
   onSetBillName,
+  onDeleteActiveBill,
   onNotify,
 }: ItemsTabProps) {
   const { t } = useTranslation();
@@ -245,6 +249,21 @@ export default function ItemsTab({
     </div>
   );
 
+  const mobileDeleteBlock =
+    canDeleteBill && onDeleteActiveBill ? (
+      <div className="sm:hidden pt-1">
+        <button
+          type="button"
+          onClick={onDeleteActiveBill}
+          className="krum-btn-secondary w-full py-2.5 px-4 text-xs inline-flex items-center justify-center gap-1.5"
+          style={{ color: "var(--krum-danger-fg)" }}
+        >
+          <Trash2 className="size-3.5" />
+          <span>{t("delete_bill_aria")}</span>
+        </button>
+      </div>
+    ) : null;
+
   if (isExpandedLayout) {
     return (
       <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-[1.15fr_0.85fr] gap-5 items-start">
@@ -258,6 +277,7 @@ export default function ItemsTab({
     <div className="p-4 flex flex-col gap-4">
       {quickAddBlock}
       {itemsListBlock}
+      {mobileDeleteBlock}
     </div>
   );
 }

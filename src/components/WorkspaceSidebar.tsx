@@ -18,6 +18,7 @@ interface WorkspaceSidebarProps {
   split: SplitCalculation;
   activeTab: SidebarTab;
   isExpandedLayout: boolean;
+  canDeleteBill: boolean;
   selectedItemId: string | null;
   geminiApiKey: string;
   shareDialogOpen: boolean;
@@ -26,6 +27,7 @@ interface WorkspaceSidebarProps {
   onRequireSettings: () => void;
   onSelectItem: (itemId: string | null) => void;
   onBillNameChange: (name: string) => void;
+  onDeleteActiveBill: () => void;
   onAddItem: (name: string, price: number, quantity: number) => string;
   onUpdateItem: (id: string, name: string, price: number, quantity: number) => void;
   onDeleteItem: (id: string) => void;
@@ -59,6 +61,7 @@ export default function WorkspaceSidebar({
   split,
   activeTab,
   isExpandedLayout,
+  canDeleteBill,
   selectedItemId,
   geminiApiKey,
   shareDialogOpen,
@@ -67,6 +70,7 @@ export default function WorkspaceSidebar({
   onRequireSettings,
   onSelectItem,
   onBillNameChange,
+  onDeleteActiveBill,
   onAddItem,
   onUpdateItem,
   onDeleteItem,
@@ -301,6 +305,7 @@ export default function WorkspaceSidebar({
             selectedItemId={selectedItemId}
             geminiApiKey={geminiApiKey}
             isExpandedLayout={isExpandedLayout}
+            canDeleteBill={canDeleteBill}
             onSelectItem={onSelectItem}
             onRequireSettings={onRequireSettings}
             onAddItem={onAddItem}
@@ -315,6 +320,7 @@ export default function WorkspaceSidebar({
             onSetDiscount={onSetDiscount}
             onSetOtherFees={onSetOtherFees}
             onSetBillName={onBillNameChange}
+            onDeleteActiveBill={onDeleteActiveBill}
             onNotify={onNotify}
           />
         </div>

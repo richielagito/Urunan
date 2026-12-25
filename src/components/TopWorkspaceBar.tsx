@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import {
   Plus,
   Trash2,
@@ -7,6 +8,8 @@ import {
   Columns2,
   Maximize2,
   ListChecks,
+  X,
+  ChevronDown,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -48,11 +51,12 @@ export default function TopWorkspaceBar({
 }: TopWorkspaceBarProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const billInputRef = useRef<HTMLInputElement>(null);
 
   return (
     <header className="krum-topbar">
-      {/* Left: Brand + Bill Switcher + Title */}
-      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+      {/* Left: Brand + Editable Place Name + Compact Switcher */}
+      <div className="flex items-center gap-2 min-w-0 flex-1">
         <KrumLogo size={26} showWordmark={false} />
         <span
           className="krum-desktop-only font-extrabold tracking-tight text-base leading-none shrink-0"
@@ -67,22 +71,57 @@ export default function TopWorkspaceBar({
           aria-hidden="true"
         />
 
-        <div className="flex items-center gap-1.5 min-w-0">
-          <label htmlFor="krum-bill-switcher" className="sr-only">
-            {t("bill_aria")}
-          </label>
-          <select
-            id="krum-bill-switcher"
-            className="krum-input krum-bill-select py-1 px-2.5 text-xs font-semibold w-auto max-w-[155px] sm:max-w-[175px]"
-            value={activeBill.id}
-            onChange={(e) => onSwitchBill(e.target.value)}
-          >
-            {bills.map((bill) => (
-              <option key={bill.id} value={bill.id}>
-                {bill.billName.trim() || t("new_bill_default")}
-              </option>
-            ))}
-          </select>
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+          <div className="relative flex items-center flex-1 min-w-0 max-w-[240px] sm:max-w-[260px]">
+            <input
+              ref={billInputRef}
+              type="text"
+              value={activeBill.billName}
+              onChange={(e) => onBillNameChange(e.target.value)}
+              placeholder={t("bill_placeholder_short")}
+              aria-label={t("bill_aria")}
+              className="krum-bill-name-input"
+            />
+            {activeBill.billName.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  onBillNameChange("");
+                  billInputRef.current?.focus();
+                }}
+                aria-label={t("clear_bill_name_aria")}
+                title={t("clear_bill_name_aria")}
+                className="absolute right-1.5 w-5 h-5 rounded-full bg-transparent border-0 p-0 inline-flex items-center justify-center cursor-pointer hover:bg-black/10"
+                style={{ color: "var(--krum-muted)" }}
+              >
+                <X className="size-3" />
+              </button>
+            )}
+          </div>
+
+          {bills.length > 1 && (
+            <div className="relative w-7 h-7 shrink-0">
+              <span
+                className="krum-btn-secondary w-7 h-7 inline-flex items-center justify-center pointer-events-none"
+                aria-hidden="true"
+              >
+                <ChevronDown className="size-3.5" />
+              </span>
+              <select
+                id="krum-bill-switcher"
+                aria-label={t("switch_bill_aria")}
+                value={activeBill.id}
+                onChange={(e) => onSwitchBill(e.target.value)}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              >
+                {bills.map((bill) => (
+                  <option key={bill.id} value={bill.id}>
+                    {bill.billName.trim() || t("new_bill_default")}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <button
             type="button"
@@ -99,7 +138,7 @@ export default function TopWorkspaceBar({
             <button
               type="button"
               onClick={() => onDeleteBill(activeBill.id)}
-              className="krum-desktop-only krum-btn-secondary w-7 h-7 items-center justify-center shrink-0"
+              className="hidden sm:inline-flex krum-btn-secondary w-7 h-7 items-center justify-center shrink-0"
               style={{ color: "var(--krum-muted)" }}
               aria-label={t("delete_bill_aria")}
               title={t("delete_bill_aria")}
@@ -107,16 +146,6 @@ export default function TopWorkspaceBar({
               <Trash2 className="size-3.5" />
             </button>
           )}
-
-          <input
-            type="text"
-            value={activeBill.billName}
-            onChange={(e) => onBillNameChange(e.target.value)}
-            placeholder={t("bill_placeholder")}
-            aria-label={t("bill_aria")}
-            className="krum-desktop-only krum-inline-input font-bold text-sm min-w-[110px] max-w-[190px] ml-1"
-            style={{ color: "var(--krum-ink)" }}
-          />
         </div>
       </div>
 

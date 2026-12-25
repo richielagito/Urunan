@@ -239,6 +239,7 @@ export default function WorkspacePage() {
           split={store.split}
           activeTab={activeTab}
           isExpandedLayout={layoutMode === "manage"}
+          canDeleteBill={store.bills.length > 1}
           selectedItemId={validSelectedItemId}
           geminiApiKey={store.geminiApiKey}
           shareDialogOpen={shareDialogOpen}
@@ -247,6 +248,10 @@ export default function WorkspacePage() {
           onRequireSettings={() => setShowSettings(true)}
           onSelectItem={setSelectedItemId}
           onBillNameChange={store.setBillName}
+          onDeleteActiveBill={() => {
+            setSelectedItemId(null);
+            store.deleteBill(store.activeBill.id);
+          }}
           onAddItem={store.addItem}
           onUpdateItem={store.updateItem}
           onDeleteItem={store.deleteItem}
