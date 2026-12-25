@@ -157,12 +157,7 @@ export default function ReceiptScanner({
   if (compact && !isParsing && !isSuccess && !error) {
     return (
       <label
-        className="krum-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
-        style={{
-          background: "var(--krum-accent-soft)",
-          borderColor: "transparent",
-          color: "var(--krum-accent)",
-        }}
+        className="krum-scan-btn px-3 py-1.5 text-xs inline-flex items-center gap-1.5 shrink-0"
         title={t("scan_subtitle")}
       >
         <Camera className="size-3.5" />

@@ -170,6 +170,22 @@
     cursor: not-allowed;
   }
 
+  .krum-scan-btn {
+    background: var(--krum-accent-soft);
+    color: var(--krum-accent);
+    border: 1.5px solid color-mix(in srgb, var(--krum-accent) 55%, transparent);
+    border-radius: 9999px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--krum-accent) 14%, transparent);
+    transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  .krum-scan-btn:hover {
+    border-color: var(--krum-accent);
+    background: color-mix(in srgb, var(--krum-accent) 16%, var(--krum-surface));
+  }
+
   .krum-input {
     background: var(--krum-surface);
     color: var(--krum-ink);
