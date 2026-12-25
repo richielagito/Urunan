@@ -137,4 +137,33 @@ describe("calculateSplit", () => {
     expect(items[0].splitCount).toBe(1);
     expect(items[0].splitCost).toBe(60000);
   });
+
+  it("reconciles uneven 3-way splits to exact integer Rupiah summing to totalReceiptCost", () => {
+    const bill = makeBill({
+      items: [{ id: "i1", name: "Platter", price: 100000, quantity: 1 }],
+      tethers: [{ itemId: "i1", participantIds: ["p1", "p2", "p3"] }],
+      tax: 10000,
+      serviceCharge: 0,
+      discount: 0,
+      otherFees: 0,
+    });
+
+    const calc = calculateSplit(bill);
+    const values = Object.values(calc.individualTotals);
+    for (const val of values) {
+      expect(Number.isInteger(val)).toBe(true);
+    }
+    const sum = values.reduce((acc, v) => acc + v, 0);
+    expect(sum).toBe(calc.totalReceiptCost);
+    expect(sum).toBe(110000);
+  });
+
+  it("reflects settledParticipantIds in transfer isSettled flags", () => {
+    const bill = makeBill({ settledParticipantIds: ["p2"] });
+    const calc = calculateSplit(bill);
+
+    expect(calc.transfers).toHaveLength(1);
+    expect(calc.transfers[0].from.id).toBe("p2");
+    expect(calc.transfers[0].isSettled).toBe(true);
+  });
 });

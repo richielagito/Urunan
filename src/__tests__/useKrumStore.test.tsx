@@ -139,6 +139,8 @@ describe("useKrumStore", () => {
       result.current.addTether("i1", "p2");
       result.current.clearItemTethers("i1");
       result.current.splitAllItemsEqually();
+      result.current.splitUnassignedItemsEqually();
+      result.current.toggleParticipantSettled("p2");
       result.current.setTax(99999);
       result.current.clearActiveBill();
     });
@@ -146,6 +148,7 @@ describe("useKrumStore", () => {
     expect(result.current.activeBill.items).toHaveLength(1);
     expect(result.current.activeBill.participants).toHaveLength(2);
     expect(result.current.activeBill.tethers[0].participantIds).toEqual(["p1"]);
+    expect(result.current.activeBill.settledParticipantIds ?? []).toEqual([]);
     expect(result.current.activeBill.tax).toBe(3000);
 
     // Clone exits read-only mode and persists into local bills
@@ -165,5 +168,47 @@ describe("useKrumStore", () => {
       "p1",
       "p2",
     ]);
+  });
+
+  it("splits only unassigned items with splitUnassignedItemsEqually and toggles settled state", () => {
+    const { result } = renderHook(() => useKrumStore());
+
+    let newItemId = "";
+    act(() => {
+      newItemId = result.current.addItem("Es Teh Manis", 10000, 1);
+    });
+    expect(result.current.split.unassignedItemCount).toBe(1);
+
+    const existingItem = result.current.activeBill.items[0];
+    const existingBefore = [
+      ...(result.current.activeBill.tethers.find((t) => t.itemId === existingItem.id)
+        ?.participantIds ?? []),
+    ];
+
+    act(() => {
+      result.current.splitUnassignedItemsEqually();
+    });
+    expect(result.current.split.unassignedItemCount).toBe(0);
+    expect(
+      result.current.activeBill.tethers.find((t) => t.itemId === newItemId)
+        ?.participantIds
+    ).toHaveLength(3);
+    expect(
+      result.current.activeBill.tethers.find((t) => t.itemId === existingItem.id)
+        ?.participantIds
+    ).toEqual(existingBefore);
+
+    const transferTarget = result.current.split.transfers[0]?.from.id;
+    expect(transferTarget).toBeTruthy();
+
+    act(() => {
+      result.current.toggleParticipantSettled(transferTarget);
+    });
+    expect(result.current.split.transfers[0].isSettled).toBe(true);
+
+    act(() => {
+      result.current.toggleParticipantSettled(transferTarget);
+    });
+    expect(result.current.split.transfers[0].isSettled).toBe(false);
   });
 });

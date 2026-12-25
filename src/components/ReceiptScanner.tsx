@@ -11,6 +11,7 @@ import {
 interface ReceiptScannerProps {
   geminiApiKey: string;
   billName: string;
+  compact?: boolean;
   onRequireSettings: () => void;
   onParsedItems: (items: ParsedItem[]) => void;
   onTaxDetected: (value: number) => void;
@@ -24,6 +25,7 @@ interface ReceiptScannerProps {
 export default function ReceiptScanner({
   geminiApiKey,
   billName,
+  compact = false,
   onRequireSettings,
   onParsedItems,
   onTaxDetected,
@@ -152,14 +154,37 @@ export default function ReceiptScanner({
     }
   };
 
+  if (compact && !isParsing && !isSuccess && !error) {
+    return (
+      <label
+        className="krum-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+        style={{
+          background: "var(--krum-accent-soft)",
+          borderColor: "transparent",
+          color: "var(--krum-accent)",
+        }}
+        title={t("scan_subtitle")}
+      >
+        <Camera className="size-3.5" />
+        <span>{t("scan_compact_btn")}</span>
+        <input
+          type="file"
+          accept="image/*"
+          aria-label={t("scan_file_aria")}
+          onChange={handleFileChange}
+          disabled={isParsing}
+          className="hidden"
+        />
+      </label>
+    );
+  }
+
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2 w-full">
       <label
         className="w-full cursor-pointer transition-colors flex flex-col items-center justify-center gap-2 px-4 py-3 text-center"
         style={{
-          background: isSuccess
-            ? "var(--krum-success-bg)"
-            : "var(--krum-surface)",
+          background: isSuccess ? "var(--krum-success-bg)" : "var(--krum-surface)",
           border: `1.5px dashed ${
             isSuccess
               ? "var(--krum-success-fg)"
@@ -174,13 +199,16 @@ export default function ReceiptScanner({
         {!isParsing && !isSuccess ? (
           <div className="flex items-center gap-2.5">
             <span
-              className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0"
-              style={{ background: "var(--krum-accent-soft)", color: "var(--krum-accent)" }}
+              className="w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0"
+              style={{
+                background: "var(--krum-accent-soft)",
+                color: "var(--krum-accent)",
+              }}
             >
               <Camera className="size-4" />
             </span>
             <div className="text-left">
-              <div className="text-sm font-bold" style={{ color: "var(--krum-ink)" }}>
+              <div className="text-xs font-bold" style={{ color: "var(--krum-ink)" }}>
                 {t("scan_title")}
               </div>
               <div className="text-xs" style={{ color: "var(--krum-muted)" }}>
@@ -192,7 +220,7 @@ export default function ReceiptScanner({
           <div className="w-full flex flex-col items-center gap-2.5 py-1">
             {previewUrl && (
               <div
-                className="relative w-24 h-32 rounded-xl overflow-hidden border"
+                className="relative w-20 h-28 rounded-xl overflow-hidden border"
                 style={{ borderColor: "var(--krum-border)" }}
               >
                 <img
@@ -254,13 +282,21 @@ export default function ReceiptScanner({
 
       {error && (
         <div
-          className="px-3 py-2 text-xs font-medium rounded-xl"
+          className="px-3 py-2 text-xs font-medium rounded-xl flex items-center justify-between gap-2"
           style={{
             background: "var(--krum-danger-bg)",
             color: "var(--krum-danger-fg)",
           }}
         >
-          {error}
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            className="bg-transparent border-0 cursor-pointer font-bold shrink-0"
+            aria-label="Dismiss error"
+          >
+            ×
+          </button>
         </div>
       )}
     </div>

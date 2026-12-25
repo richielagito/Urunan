@@ -1,18 +1,20 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import * as d3 from "d3-force";
 import {
   Plus,
   Minus,
   RotateCcw,
+  Maximize2,
   Trash2,
   X,
   Info,
   Sparkles,
+  Users,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { BillSession, SplitCalculation } from "@/types/bill";
 import { formatRupiah, inferItemEmoji } from "@/lib/format";
-import ShareRecapCard from "@/components/ShareRecapCard";
+import QuickAssignDock from "@/components/QuickAssignDock";
 
 interface PhysicsCanvasProps {
   bill: BillSession;
@@ -23,14 +25,16 @@ interface PhysicsCanvasProps {
   onAddTether: (itemId: string, participantId: string) => void;
   onClearItemTethers: (itemId: string) => void;
   onSplitItemWithAll: (itemId: string) => void;
+  onSplitUnassignedItems: () => void;
   onClearActiveBill: () => void;
-  onOpenShareDialog: () => void;
 }
 
 interface SimNode extends d3.SimulationNodeDatum {
   id: string;
   type: "participant" | "item";
   radius: number;
+  hw: number;
+  hh: number;
 }
 
 interface SimLink extends d3.SimulationLinkDatum<SimNode> {
@@ -39,6 +43,78 @@ interface SimLink extends d3.SimulationLinkDatum<SimNode> {
   participantId: string;
   source: string | SimNode;
   target: string | SimNode;
+}
+
+interface LinkElements {
+  path: SVGPathElement;
+  hit: SVGPathElement;
+  bead: SVGCircleElement;
+  beadHit: SVGCircleElement;
+}
+
+const VIRTUAL_CENTER = 1000;
+const ITEM_WIDTH = 176;
+const ITEM_HEIGHT = 48;
+const FRIEND_MIN_WIDTH = 144;
+const FRIEND_HEIGHT = 58;
+const MIN_ZOOM = 0.45;
+const MAX_ZOOM = 2.2;
+const FIT_MAX_ZOOM = 1.05;
+
+function getParticipantPillWidth(name: string, totalLabel: string): number {
+  return Math.max(
+    FRIEND_MIN_WIDTH,
+    Math.max(name.length, totalLabel.length) * 8 + 68
+  );
+}
+
+function resolvePillOverlaps(nodes: SimNode[], iterations = 8) {
+  const padX = 14;
+  const padY = 12;
+  for (let iter = 0; iter < iterations; iter += 1) {
+    let moved = false;
+    for (let i = 0; i < nodes.length; i += 1) {
+      const a = nodes[i];
+      if (a.x === undefined || a.y === undefined) continue;
+      for (let j = i + 1; j < nodes.length; j += 1) {
+        const b = nodes[j];
+        if (b.x === undefined || b.y === undefined) continue;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const minX = a.hw + b.hw + padX;
+        const minY = a.hh + b.hh + padY;
+        const overlapX = minX - Math.abs(dx);
+        const overlapY = minY - Math.abs(dy);
+        if (overlapX > 0 && overlapY > 0) {
+          moved = true;
+          const aPinned = a.fx != null && a.fy != null;
+          const bPinned = b.fx != null && b.fy != null;
+          if (overlapX < overlapY) {
+            const sign = dx === 0 ? (a.id < b.id ? 1 : -1) : Math.sign(dx);
+            if (aPinned && !bPinned) {
+              b.x += sign * overlapX;
+            } else if (bPinned && !aPinned) {
+              a.x -= sign * overlapX;
+            } else if (!aPinned && !bPinned) {
+              a.x -= sign * (overlapX / 2);
+              b.x += sign * (overlapX / 2);
+            }
+          } else {
+            const sign = dy === 0 ? (a.id < b.id ? 1 : -1) : Math.sign(dy);
+            if (aPinned && !bPinned) {
+              b.y += sign * overlapY;
+            } else if (bPinned && !aPinned) {
+              a.y -= sign * overlapY;
+            } else if (!aPinned && !bPinned) {
+              a.y -= sign * (overlapY / 2);
+              b.y += sign * (overlapY / 2);
+            }
+          }
+        }
+      }
+    }
+    if (!moved) break;
+  }
 }
 
 function buildBezierCurve(
@@ -52,7 +128,7 @@ function buildBezierCurve(
   const dist = Math.hypot(dx, dy) || 1;
   const nx = -dy / dist;
   const ny = dx / dist;
-  const bow = Math.min(34, dist * 0.14) * (y1 < y2 ? 1 : -1);
+  const bow = Math.min(28, dist * 0.13) * (y1 < y2 ? 1 : -1);
   const c1x = x1 + dx * 0.35 + nx * bow * 0.55;
   const c1y = y1 + dy * 0.35 + ny * bow * 0.55;
   const c2x = x1 + dx * 0.65 + nx * bow * 0.55;
@@ -66,7 +142,30 @@ function buildBezierCurve(
   };
 }
 
-const VIRTUAL_CENTER = 1000;
+function getParticipantDefaultPos(index: number, total: number, isNarrow: boolean) {
+  const rx = isNarrow ? 220 : 265;
+  const ry = isNarrow ? 185 : 210;
+  const angle = -Math.PI * 0.68 + (index / Math.max(1, total)) * Math.PI * 2;
+  return {
+    x: VIRTUAL_CENTER + Math.cos(angle) * rx,
+    y: VIRTUAL_CENTER + Math.sin(angle) * ry,
+  };
+}
+
+function getItemDefaultPos(index: number, total: number) {
+  const spread = (index - (total - 1) / 2) * 78;
+  return {
+    x: VIRTUAL_CENTER + (index % 2 === 0 ? -12 : 12),
+    y: VIRTUAL_CENTER + spread,
+  };
+}
+
+function clampNode(node: SimNode) {
+  if (node.x !== undefined && node.y !== undefined) {
+    node.x = Math.max(VIRTUAL_CENTER - 420, Math.min(VIRTUAL_CENTER + 420, node.x));
+    node.y = Math.max(VIRTUAL_CENTER - 320, Math.min(VIRTUAL_CENTER + 320, node.y));
+  }
+}
 
 export default function PhysicsCanvas({
   bill,
@@ -77,8 +176,8 @@ export default function PhysicsCanvas({
   onAddTether,
   onClearItemTethers,
   onSplitItemWithAll,
+  onSplitUnassignedItems,
   onClearActiveBill,
-  onOpenShareDialog,
 }: PhysicsCanvasProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -86,16 +185,7 @@ export default function PhysicsCanvas({
   const previewPathRef = useRef<SVGPathElement>(null);
 
   const nodeElsRef = useRef<Map<string, SVGGElement>>(new Map());
-  const linkElsRef = useRef<
-    Map<
-      string,
-      {
-        path: SVGPathElement;
-        hit: SVGPathElement;
-        bead: SVGCircleElement;
-      }
-    >
-  >(new Map());
+  const linkElsRef = useRef<Map<string, Partial<LinkElements>>>(new Map());
 
   const simulationRef = useRef<d3.Simulation<SimNode, SimLink> | null>(null);
   const simNodesRef = useRef<SimNode[]>([]);
@@ -103,23 +193,30 @@ export default function PhysicsCanvas({
   const prevPositionsRef = useRef<
     Map<string, { x: number; y: number; vx: number; vy: number }>
   >(new Map());
+  const lastBillIdRef = useRef<string | null>(null);
+  const wasVisibleRef = useRef(false);
+  const prevFitWidthRef = useRef(0);
 
-  const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
-  const [zoom, setZoom] = useState(0.95);
+  // Start at 0x0 so we wait for real ResizeObserver dimensions before fitting
+  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
+  const [zoom, setZoom] = useState(0.9);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const hasCenteredRef = useRef(false);
 
   const [showHint, setShowHint] = useState(true);
   const [hoveredFriendId, setHoveredFriendId] = useState<string | null>(null);
-  const [isAboutToClear, setIsAboutToClear] = useState(false);
+  const [spotlightFriendId, setSpotlightFriendId] = useState<string | null>(null);
+  const [clearingItemId, setClearingItemId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
 
   const zoomRef = useRef(zoom);
   const panRef = useRef(pan);
+  const dimsRef = useRef(dimensions);
+
   useEffect(() => {
     zoomRef.current = zoom;
     panRef.current = pan;
-  }, [zoom, pan]);
+    dimsRef.current = dimensions;
+  }, [zoom, pan, dimensions]);
 
   const dragRef = useRef<{
     active: boolean;
@@ -151,9 +248,13 @@ export default function PhysicsCanvas({
     if (!el) return;
 
     const measure = () => {
-      if (el.clientWidth > 0 && el.clientHeight > 0) {
-        setDimensions({ width: el.clientWidth, height: el.clientHeight });
-      }
+      const nextW = el.clientWidth;
+      const nextH = el.clientHeight;
+      setDimensions((prev) =>
+        prev.width === nextW && prev.height === nextH
+          ? prev
+          : { width: nextW, height: nextH }
+      );
     };
     measure();
 
@@ -165,28 +266,6 @@ export default function PhysicsCanvas({
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, []);
-
-  const recenterView = useCallback(
-    (w = dimensions.width, h = dimensions.height) => {
-      const isNarrow = w < 640;
-      const nextZoom = isNarrow ? 0.68 : w < 1080 ? 0.82 : 0.88;
-      const offsetX = w >= 860 ? -110 : 0;
-      setZoom(nextZoom);
-      setPan({
-        x: w / 2 + offsetX - VIRTUAL_CENTER * nextZoom,
-        y: h / 2 - 12 - VIRTUAL_CENTER * nextZoom,
-      });
-    },
-    [dimensions.width, dimensions.height]
-  );
-
-  // Initial centering
-  useEffect(() => {
-    if (!hasCenteredRef.current && dimensions.width > 0 && dimensions.height > 0) {
-      hasCenteredRef.current = true;
-      recenterView(dimensions.width, dimensions.height);
-    }
-  }, [dimensions.width, dimensions.height, recenterView]);
 
   // Direct DOM position paint — zero React re-renders per physics tick
   const paintGraphDom = useCallback(() => {
@@ -220,59 +299,133 @@ export default function PhysicsCanvas({
         partNode.x,
         partNode.y
       );
-      refs.path.setAttribute("d", d);
-      refs.hit.setAttribute("d", d);
-      refs.bead.setAttribute("cx", mx.toFixed(1));
-      refs.bead.setAttribute("cy", my.toFixed(1));
+      refs.path?.setAttribute("d", d);
+      refs.hit?.setAttribute("d", d);
+      refs.bead?.setAttribute("cx", mx.toFixed(1));
+      refs.bead?.setAttribute("cy", my.toFixed(1));
+      refs.beadHit?.setAttribute("cx", mx.toFixed(1));
+      refs.beadHit?.setAttribute("cy", my.toFixed(1));
     }
+  }, []);
+
+  // Compute exact bounding box around all nodes and center inside safe viewport area
+  const fitToView = useCallback((w?: number, h?: number) => {
+    const width = w ?? dimsRef.current.width;
+    const height = h ?? dimsRef.current.height;
+    if (width <= 0 || height <= 0) return;
+    prevFitWidthRef.current = width;
+
+    const nodes = simNodesRef.current;
+    if (nodes.length === 0) {
+      setZoom(0.95);
+      setPan({
+        x: width / 2 - VIRTUAL_CENTER * 0.95,
+        y: height / 2 - VIRTUAL_CENTER * 0.95,
+      });
+      return;
+    }
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+
+    for (const n of nodes) {
+      if (n.x === undefined || n.y === undefined) continue;
+      const hw = n.hw + 8;
+      const hh = n.hh + 8;
+      minX = Math.min(minX, n.x - hw);
+      maxX = Math.max(maxX, n.x + hw);
+      minY = Math.min(minY, n.y - hh);
+      maxY = Math.max(maxY, n.y + hh);
+    }
+
+    if (!Number.isFinite(minX) || !Number.isFinite(maxX)) return;
+
+    const isNarrow = width < 640;
+    const padTop = isNarrow ? 64 : 66;
+    const padBottom = isNarrow ? 72 : 76;
+    const padLeft = isNarrow ? 16 : 24;
+    const padRight = isNarrow ? 20 : 58;
+
+    const safeW = Math.max(120, width - padLeft - padRight);
+    const safeH = Math.max(120, height - padTop - padBottom);
+    const boxW = Math.max(180, maxX - minX + 24);
+    const boxH = Math.max(140, maxY - minY + 24);
+
+    const nextZoom = Math.max(
+      MIN_ZOOM,
+      Math.min(FIT_MAX_ZOOM, Math.min(safeW / boxW, safeH / boxH))
+    );
+    const midX = (minX + maxX) / 2;
+    const midY = (minY + maxY) / 2;
+    const safeCenterX = padLeft + safeW / 2;
+    const safeCenterY = padTop + safeH / 2;
+
+    setZoom(nextZoom);
+    setPan({
+      x: safeCenterX - midX * nextZoom,
+      y: safeCenterY - midY * nextZoom,
+    });
   }, []);
 
   // Build / refresh d3-force simulation when graph topology changes
   useEffect(() => {
-    // Save prior node positions for smooth continuity
-    for (const n of simNodesRef.current) {
-      if (n.x !== undefined && n.y !== undefined) {
-        prevPositionsRef.current.set(n.id, {
-          x: n.x,
-          y: n.y,
-          vx: n.vx ?? 0,
-          vy: n.vy ?? 0,
-        });
+    const isBillSwitch = lastBillIdRef.current !== bill.id;
+    if (isBillSwitch) {
+      prevPositionsRef.current.clear();
+      lastBillIdRef.current = bill.id;
+    } else {
+      for (const n of simNodesRef.current) {
+        if (n.x !== undefined && n.y !== undefined) {
+          prevPositionsRef.current.set(n.id, {
+            x: n.x,
+            y: n.y,
+            vx: n.vx ?? 0,
+            vy: n.vy ?? 0,
+          });
+        }
       }
     }
 
-    const isNarrow = dimensions.width < 640;
-    const orbitR = isNarrow ? 165 : 235;
-
+    const isNarrow = dimensions.width > 0 && dimensions.width < 640;
+    const orbitR = isNarrow ? 205 : 245;
     const nextNodes: SimNode[] = [];
+    let hasUncachedNode = isBillSwitch;
 
     bill.participants.forEach((p, idx) => {
-      const angle =
-        -Math.PI * 0.72 +
-        (idx / Math.max(1, bill.participants.length)) * Math.PI * 2;
-      const defaultX = VIRTUAL_CENTER + Math.cos(angle) * orbitR;
-      const defaultY = VIRTUAL_CENTER + Math.sin(angle) * (orbitR * 0.85);
+      const def = getParticipantDefaultPos(idx, bill.participants.length, isNarrow);
       const prev = prevPositionsRef.current.get(p.id);
+      const estWidth = Math.max(
+        FRIEND_MIN_WIDTH,
+        Math.max(p.name.length, 10) * 8 + 68
+      );
+      if (!prev) hasUncachedNode = true;
       nextNodes.push({
         id: p.id,
         type: "participant",
-        radius: 92,
-        x: prev?.x ?? defaultX,
-        y: prev?.y ?? defaultY,
+        radius: 74,
+        hw: estWidth / 2,
+        hh: FRIEND_HEIGHT / 2,
+        x: prev?.x ?? def.x,
+        y: prev?.y ?? def.y,
         vx: prev?.vx ?? 0,
         vy: prev?.vy ?? 0,
       });
     });
 
     bill.items.forEach((item, idx) => {
-      const spread = (idx - (bill.items.length - 1) / 2) * 84;
+      const def = getItemDefaultPos(idx, bill.items.length);
       const prev = prevPositionsRef.current.get(item.id);
+      if (!prev) hasUncachedNode = true;
       nextNodes.push({
         id: item.id,
         type: "item",
-        radius: 86,
-        x: prev?.x ?? VIRTUAL_CENTER + (idx % 2 === 0 ? -24 : 24),
-        y: prev?.y ?? VIRTUAL_CENTER + spread,
+        radius: 66,
+        hw: ITEM_WIDTH / 2,
+        hh: ITEM_HEIGHT / 2,
+        x: prev?.x ?? def.x,
+        y: prev?.y ?? def.y,
         vx: prev?.vx ?? 0,
         vy: prev?.vy ?? 0,
       });
@@ -305,57 +458,100 @@ export default function PhysicsCanvas({
 
     const sim = d3
       .forceSimulation<SimNode>(nextNodes)
-      .velocityDecay(0.24)
-      .alphaDecay(0.025)
-      .force("center", d3.forceCenter(VIRTUAL_CENTER, VIRTUAL_CENTER).strength(0.02))
+      .velocityDecay(0.28)
+      .alphaDecay(0.032)
+      .force("center", d3.forceCenter(VIRTUAL_CENTER, VIRTUAL_CENTER).strength(0.035))
       .force(
         "collide",
         d3
           .forceCollide<SimNode>()
-          .radius((d) => d.radius + 26)
-          .strength(0.72)
+          .radius((d) => d.radius + 16)
+          .strength(0.7)
           .iterations(3)
       )
       .force(
         "charge",
-        d3
-          .forceManyBody<SimNode>()
-          .strength((d) => (d.type === "participant" ? -160 : -90))
-          .distanceMax(380)
+        d3.forceManyBody<SimNode>().strength(-95).distanceMax(320)
       )
       .force(
         "link",
         d3
           .forceLink<SimNode, SimLink>(nextLinks)
           .id((d) => d.id)
-          .distance(220)
-          .strength(0.08)
+          .distance(205)
+          .strength(0.09)
       )
       .force(
         "radial",
         d3
           .forceRadial<SimNode>(orbitR, VIRTUAL_CENTER, VIRTUAL_CENTER)
-          .strength((d) => (d.type === "participant" ? 0.03 : 0.008))
+          .strength((d) => (d.type === "participant" ? 0.04 : 0.008))
       );
 
-    sim.on("tick", () => {
-      for (const n of nextNodes) {
-        if (n.x !== undefined && n.y !== undefined) {
-          n.x = Math.max(VIRTUAL_CENTER - 420, Math.min(VIRTUAL_CENTER + 420, n.x));
-          n.y = Math.max(VIRTUAL_CENTER - 320, Math.min(VIRTUAL_CENTER + 320, n.y));
-        }
+    // Synchronously pre-settle on fresh bills and enforce exact rectangular pill separation
+    if (isBillSwitch || (hasUncachedNode && nextNodes.length > 0)) {
+      sim.stop();
+      for (let i = 0; i < 60; i += 1) {
+        sim.tick();
+        resolvePillOverlaps(nextNodes, 4);
+        for (const n of nextNodes) clampNode(n);
       }
+      resolvePillOverlaps(nextNodes, 12);
+      for (const n of nextNodes) clampNode(n);
+      sim.alpha(0.03);
+    }
+
+    sim.on("tick", () => {
+      resolvePillOverlaps(nextNodes, 4);
+      for (const n of nextNodes) clampNode(n);
       paintGraphDom();
     });
 
     simulationRef.current = sim;
     paintGraphDom();
 
+    let rafId: number | null = null;
+    if (isBillSwitch && dimensions.width > 0 && dimensions.height > 0) {
+      rafId = window.requestAnimationFrame(() => {
+        fitToView(dimensions.width, dimensions.height);
+      });
+    }
+
     return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       sim.on("tick", null);
       sim.stop();
     };
-  }, [bill.participants, bill.items, bill.tethers, dimensions.width, paintGraphDom]);
+  }, [
+    bill.id,
+    bill.participants,
+    bill.items,
+    bill.tethers,
+    dimensions.width,
+    dimensions.height,
+    paintGraphDom,
+    fitToView,
+  ]);
+
+  // Auto-fit when container becomes visible or changes width significantly (e.g. Split <-> Kanvas)
+  useEffect(() => {
+    const isVisible = dimensions.width > 0 && dimensions.height > 0;
+    const widthChanged =
+      isVisible &&
+      prevFitWidthRef.current > 0 &&
+      Math.abs(dimensions.width - prevFitWidthRef.current) > 120;
+    let rafId: number | null = null;
+    if (isVisible && (!wasVisibleRef.current || widthChanged)) {
+      rafId = window.requestAnimationFrame(() => {
+        paintGraphDom();
+        fitToView(dimensions.width, dimensions.height);
+      });
+    }
+    wasVisibleRef.current = isVisible;
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, [dimensions.width, dimensions.height, paintGraphDom, fitToView]);
 
   // Non-passive wheel zoom listener
   useEffect(() => {
@@ -367,7 +563,7 @@ export default function PhysicsCanvas({
       const curZoom = zoomRef.current;
       const curPan = panRef.current;
       const factor = e.deltaY < 0 ? 1.07 : 1 / 1.07;
-      const nextZoom = Math.max(0.45, Math.min(2.2, curZoom * factor));
+      const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, curZoom * factor));
 
       const rect = svg.getBoundingClientRect();
       const mx = e.clientX - rect.left;
@@ -395,36 +591,46 @@ export default function PhysicsCanvas({
   };
 
   const handleArrange = () => {
-    const isNarrow = dimensions.width < 640;
-    const orbitR = isNarrow ? 165 : 235;
+    const isNarrow = dimensions.width > 0 && dimensions.width < 640;
+    const nodeMap = new Map(simNodesRef.current.map((n) => [n.id, n]));
     bill.participants.forEach((p, idx) => {
-      const node = simNodesRef.current.find((n) => n.id === p.id);
+      const node = nodeMap.get(p.id);
       if (!node) return;
-      const angle =
-        -Math.PI * 0.72 +
-        (idx / Math.max(1, bill.participants.length)) * Math.PI * 2;
-      node.x = VIRTUAL_CENTER + Math.cos(angle) * orbitR;
-      node.y = VIRTUAL_CENTER + Math.sin(angle) * (orbitR * 0.85);
+      const def = getParticipantDefaultPos(idx, bill.participants.length, isNarrow);
+      node.x = def.x;
+      node.y = def.y;
       node.vx = 0;
       node.vy = 0;
     });
     bill.items.forEach((item, idx) => {
-      const node = simNodesRef.current.find((n) => n.id === item.id);
+      const node = nodeMap.get(item.id);
       if (!node) return;
-      const spread = (idx - (bill.items.length - 1) / 2) * 84;
-      node.x = VIRTUAL_CENTER + (idx % 2 === 0 ? -24 : 24);
-      node.y = VIRTUAL_CENTER + spread;
+      const def = getItemDefaultPos(idx, bill.items.length);
+      node.x = def.x;
+      node.y = def.y;
       node.vx = 0;
       node.vy = 0;
     });
-    simulationRef.current?.alpha(0.6).restart();
-    recenterView();
+    const sim = simulationRef.current;
+    if (sim) {
+      sim.stop();
+      sim.alpha(0.6);
+      for (let i = 0; i < 50; i += 1) {
+        sim.tick();
+        resolvePillOverlaps(simNodesRef.current, 4);
+        for (const n of simNodesRef.current) clampNode(n);
+      }
+      resolvePillOverlaps(simNodesRef.current, 12);
+      for (const n of simNodesRef.current) clampNode(n);
+    }
+    paintGraphDom();
+    fitToView();
   };
 
   const zoomStep = (multiplier: number) => {
     const curZoom = zoomRef.current;
     const curPan = panRef.current;
-    const nextZoom = Math.max(0.45, Math.min(2.2, curZoom * multiplier));
+    const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, curZoom * multiplier));
     const cx = dimensions.width / 2;
     const cy = dimensions.height / 2;
     const ratio = nextZoom / curZoom;
@@ -460,6 +666,7 @@ export default function PhysicsCanvas({
   const handleSvgPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (e.target !== svgRef.current) return;
     if (selectedItemId) onSelectItem(null);
+    if (spotlightFriendId) setSpotlightFriendId(null);
     dragRef.current = {
       active: true,
       mode: "pan",
@@ -495,7 +702,7 @@ export default function PhysicsCanvas({
       if (node) {
         node.fx = pt.x;
         node.fy = pt.y;
-        simulationRef.current?.alphaTarget(0.25).restart();
+        simulationRef.current?.alphaTarget(0.22).restart();
       }
       return;
     }
@@ -506,7 +713,7 @@ export default function PhysicsCanvas({
 
       let closestId: string | null = null;
       let closestPt: { x: number; y: number } | null = null;
-      let minDist = 115;
+      let minDist = 110;
 
       for (const n of simNodesRef.current) {
         if (n.type !== "participant" || n.x === undefined || n.y === undefined) {
@@ -525,13 +732,12 @@ export default function PhysicsCanvas({
         setHoveredFriendId(closestId);
       }
 
-      // Far-drag clear detection
       const existing = bill.tethers.find((th) => th.itemId === drag.nodeId);
       const hasLinks = Boolean(existing && existing.participantIds.length > 0);
       let farFromAll = true;
       for (const n of simNodesRef.current) {
         if (n.type === "participant" && n.x !== undefined && n.y !== undefined) {
-          if (Math.hypot(n.x - pt.x, n.y - pt.y) < 280) {
+          if (Math.hypot(n.x - pt.x, n.y - pt.y) < 270) {
             farFromAll = false;
             break;
           }
@@ -540,7 +746,7 @@ export default function PhysicsCanvas({
       const nextClear = hasLinks && farFromAll && !closestId;
       if (nextClear !== drag.aboutToClear) {
         drag.aboutToClear = nextClear;
-        setIsAboutToClear(nextClear);
+        setClearingItemId(nextClear ? drag.nodeId : null);
       }
 
       const endX = closestPt ? closestPt.x : pt.x;
@@ -573,6 +779,9 @@ export default function PhysicsCanvas({
         node.fy = null;
       }
       simulationRef.current?.alphaTarget(0);
+      if (!drag.moved) {
+        setSpotlightFriendId((prev) => (prev === drag.nodeId ? null : drag.nodeId));
+      }
     }
 
     if (drag.mode === "connect-item" && drag.nodeId) {
@@ -598,14 +807,46 @@ export default function PhysicsCanvas({
       aboutToClear: false,
     };
     setHoveredFriendId(null);
-    setIsAboutToClear(false);
+    setClearingItemId(null);
   };
 
-  const selectedItem = bill.items.find((i) => i.id === selectedItemId) ?? null;
-  const selectedTether = selectedItem
-    ? bill.tethers.find((th) => th.itemId === selectedItem.id)
+  const isAboutToClear = clearingItemId !== null;
+  const activeSpotlightId = bill.participants.some((p) => p.id === spotlightFriendId)
+    ? spotlightFriendId
     : null;
-  const selectedAssignedIds = new Set(selectedTether?.participantIds ?? []);
+
+  const participantById = useMemo(
+    () => new Map(bill.participants.map((p) => [p.id, p])),
+    [bill.participants]
+  );
+  const tetherByItemId = useMemo(
+    () => new Map(bill.tethers.map((th) => [th.itemId, th])),
+    [bill.tethers]
+  );
+  const itemIdsSet = useMemo(
+    () => new Set(bill.items.map((i) => i.id)),
+    [bill.items]
+  );
+
+  const selectedItem = bill.items.find((i) => i.id === selectedItemId) ?? null;
+  const selectedAssignedIds = useMemo(
+    () =>
+      new Set(
+        selectedItem ? (tetherByItemId.get(selectedItem.id)?.participantIds ?? []) : []
+      ),
+    [selectedItem, tetherByItemId]
+  );
+
+  const registerLinkEl = <K extends keyof LinkElements>(
+    linkId: string,
+    key: K,
+    el: LinkElements[K] | null
+  ) => {
+    if (!el) return;
+    const entry = linkElsRef.current.get(linkId) ?? {};
+    entry[key] = el;
+    linkElsRef.current.set(linkId, entry);
+  };
 
   return (
     <div
@@ -615,29 +856,42 @@ export default function PhysicsCanvas({
     >
       {/* Top Floating Bar */}
       <div className="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        <div
-          className="krum-card px-3.5 py-2 flex items-center gap-2.5 text-xs pointer-events-auto"
-          style={{ borderRadius: 9999 }}
-        >
-          <span className="font-bold truncate max-w-[180px]">
-            {bill.billName.trim() || t("new_bill_default")}
-          </span>
-          <span style={{ color: "var(--krum-border-strong)" }}>•</span>
-          <span
-            className="px-2 py-0.5 rounded-full font-semibold whitespace-nowrap"
-            style={{
-              background: split.isSplitComplete
-                ? "var(--krum-success-bg)"
-                : "var(--krum-warn-bg)",
-              color: split.isSplitComplete
-                ? "var(--krum-success-fg)"
-                : "var(--krum-warn-fg)",
-            }}
+        <div className="flex flex-wrap items-center gap-2 pointer-events-auto">
+          <div
+            className="krum-card px-3 py-1.5 flex items-center gap-2 text-xs"
+            style={{ borderRadius: 9999 }}
           >
-            {split.isSplitComplete
-              ? `✓ ${t("split_status_complete")}`
-              : t("split_status_partial", { count: split.unassignedItemCount })}
-          </span>
+            <span
+              className="px-2 py-0.5 rounded-full font-semibold whitespace-nowrap"
+              style={{
+                background: split.isSplitComplete
+                  ? "var(--krum-success-bg)"
+                  : "var(--krum-warn-bg)",
+                color: split.isSplitComplete
+                  ? "var(--krum-success-fg)"
+                  : "var(--krum-warn-fg)",
+              }}
+            >
+              {split.isSplitComplete
+                ? `✓ ${t("split_status_complete")}`
+                : t("split_status_partial", { count: split.unassignedItemCount })}
+            </span>
+            {split.unassignedItemCount > 0 && bill.participants.length > 0 && (
+              <button
+                type="button"
+                onClick={onSplitUnassignedItems}
+                className="krum-chip inline-flex items-center gap-1"
+                style={{
+                  borderColor: "var(--krum-accent)",
+                  color: "var(--krum-accent)",
+                  background: "var(--krum-accent-soft)",
+                }}
+              >
+                <Users className="size-3" />
+                <span>{t("split_unassigned_btn")}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5 pointer-events-auto">
@@ -647,7 +901,7 @@ export default function PhysicsCanvas({
             className="krum-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
           >
             <RotateCcw className="size-3.5" />
-            <span>{t("arrange_btn")}</span>
+            <span className="hidden sm:inline">{t("arrange_btn")}</span>
           </button>
 
           <button
@@ -659,6 +913,7 @@ export default function PhysicsCanvas({
               } else {
                 setConfirmClear(false);
                 onSelectItem(null);
+                setSpotlightFriendId(null);
                 onClearActiveBill();
               }
             }}
@@ -674,12 +929,14 @@ export default function PhysicsCanvas({
             }
           >
             <Trash2 className="size-3.5" />
-            <span>{confirmClear ? t("reset_confirm_short") : t("clear_bill")}</span>
+            <span className="hidden sm:inline">
+              {confirmClear ? t("reset_confirm_short") : t("clear_bill")}
+            </span>
           </button>
         </div>
       </div>
 
-      {/* Zoom Controls */}
+      {/* Zoom + Fit View Controls */}
       <div
         className="absolute top-16 right-3 z-20 krum-card p-1 flex flex-col items-center gap-0.5"
         style={{ borderRadius: 16 }}
@@ -694,7 +951,7 @@ export default function PhysicsCanvas({
           <Plus className="size-4" />
         </button>
         <span
-          className="krum-mono text-xs font-semibold py-0.5 select-none"
+          className="krum-mono text-[11px] font-semibold py-0.5 select-none"
           style={{ color: "var(--krum-muted)" }}
         >
           {Math.round(zoom * 100)}%
@@ -707,6 +964,20 @@ export default function PhysicsCanvas({
           title={t("zoom_out")}
         >
           <Minus className="size-4" />
+        </button>
+        <span
+          className="w-5 h-px my-0.5"
+          style={{ background: "var(--krum-border)" }}
+          aria-hidden="true"
+        />
+        <button
+          type="button"
+          onClick={() => fitToView()}
+          className="w-8 h-8 rounded-xl bg-transparent border-0 cursor-pointer inline-flex items-center justify-center hover:bg-black/5"
+          aria-label={t("fit_view")}
+          title={t("fit_view")}
+        >
+          <Maximize2 className="size-3.5" />
         </button>
       </div>
 
@@ -751,79 +1022,69 @@ export default function PhysicsCanvas({
           <g>
             {bill.tethers.flatMap((tether) =>
               tether.participantIds.map((pid) => {
-                const participant = bill.participants.find((p) => p.id === pid);
-                const itemExists = bill.items.some((i) => i.id === tether.itemId);
-                if (!participant || !itemExists) return null;
+                const participant = participantById.get(pid);
+                if (!participant || !itemIdsSet.has(tether.itemId)) return null;
                 const linkId = `${tether.itemId}::${pid}`;
-                const isClearing =
-                  isAboutToClear && dragRef.current.nodeId === tether.itemId;
+                const isClearing = clearingItemId === tether.itemId;
+                const isSpotlit = activeSpotlightId === pid;
+                const isDimmed = Boolean(activeSpotlightId && !isSpotlit);
 
                 return (
                   <g key={linkId}>
                     <path
-                      ref={(el) => {
-                        if (!el) return;
-                        const entry = linkElsRef.current.get(linkId) ?? {
-                          path: el,
-                          hit: el,
-                          bead: document.createElementNS(
-                            "http://www.w3.org/2000/svg",
-                            "circle"
-                          ),
-                        };
-                        entry.hit = el;
-                        linkElsRef.current.set(linkId, entry);
-                      }}
+                      ref={(el) => registerLinkEl(linkId, "hit", el)}
                       fill="none"
                       stroke="transparent"
                       strokeWidth={20}
                       className="cursor-pointer"
-                      onDoubleClick={() => onToggleTether(tether.itemId, pid)}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        onToggleTether(tether.itemId, pid);
+                      }}
                     />
                     <path
-                      ref={(el) => {
-                        if (!el) return;
-                        const entry = linkElsRef.current.get(linkId) ?? {
-                          path: el,
-                          hit: el,
-                          bead: document.createElementNS(
-                            "http://www.w3.org/2000/svg",
-                            "circle"
-                          ),
-                        };
-                        entry.path = el;
-                        linkElsRef.current.set(linkId, entry);
-                      }}
+                      ref={(el) => registerLinkEl(linkId, "path", el)}
                       fill="none"
                       stroke={isClearing ? "#B42318" : participant.color}
-                      strokeWidth={1.9}
+                      strokeWidth={isSpotlit ? 2.5 : 1.9}
                       strokeLinecap="round"
-                      strokeOpacity={isClearing ? 0.5 : 0.55}
+                      strokeOpacity={
+                        isClearing ? 0.5 : isDimmed ? 0.12 : isSpotlit ? 0.88 : 0.58
+                      }
                       pointerEvents="none"
                     />
                     <circle
-                      ref={(el) => {
-                        if (!el) return;
-                        const entry = linkElsRef.current.get(linkId) ?? {
-                          path: document.createElementNS(
-                            "http://www.w3.org/2000/svg",
-                            "path"
-                          ),
-                          hit: document.createElementNS(
-                            "http://www.w3.org/2000/svg",
-                            "path"
-                          ),
-                          bead: el,
-                        };
-                        entry.bead = el;
-                        linkElsRef.current.set(linkId, entry);
-                      }}
-                      r={4.5}
+                      ref={(el) => registerLinkEl(linkId, "bead", el)}
+                      r={isSpotlit ? 5.5 : 4.5}
                       fill={isClearing ? "#B42318" : participant.color}
+                      fillOpacity={isDimmed ? 0.2 : 1}
                       stroke="#FFFFFF"
                       strokeWidth={2}
                       pointerEvents="none"
                     />
+                    {/* Clickable midpoint bead hit target for 1-tap unlink */}
+                    <circle
+                      ref={(el) => registerLinkEl(linkId, "beadHit", el)}
+                      r={12}
+                      fill="transparent"
+                      className="cursor-pointer krum-bead-hit"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`${participant.name} — ${t("clear_links_btn")}`}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleTether(tether.itemId, pid);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onToggleTether(tether.itemId, pid);
+                        }
+                      }}
+                    >
+                      <title>{participant.name}</title>
+                    </circle>
                   </g>
                 );
               })
@@ -845,16 +1106,15 @@ export default function PhysicsCanvas({
           <g>
             {bill.items.map((item) => {
               const isSelected = selectedItemId === item.id;
-              const tether = bill.tethers.find((th) => th.itemId === item.id);
+              const tether = tetherByItemId.get(item.id);
               const assignedSet = new Set(tether?.participantIds ?? []);
-              const assigned = tether
-                ? bill.participants.filter((p) => assignedSet.has(p.id))
-                : [];
+              const assigned = bill.participants.filter((p) => assignedSet.has(p.id));
+              const isDimmed = Boolean(
+                activeSpotlightId && !assignedSet.has(activeSpotlightId)
+              );
               const shortName =
-                item.name.length > 16 ? `${item.name.slice(0, 15)}…` : item.name;
+                item.name.length > 15 ? `${item.name.slice(0, 14)}…` : item.name;
               const priceLabel = formatRupiah(item.price * item.quantity);
-              const width = 180;
-              const height = 48;
 
               return (
                 <g
@@ -864,6 +1124,10 @@ export default function PhysicsCanvas({
                     else nodeElsRef.current.delete(item.id);
                   }}
                   className="krum-node-item"
+                  style={{
+                    opacity: isDimmed ? 0.22 : 1,
+                    transition: "opacity 160ms ease",
+                  }}
                   role="button"
                   tabIndex={0}
                   aria-label={`${item.name} ${priceLabel}`}
@@ -880,10 +1144,11 @@ export default function PhysicsCanvas({
                   }}
                 >
                   <rect
-                    x={-width / 2}
-                    y={-height / 2}
-                    width={width}
-                    height={height}
+                    className="krum-node-shell"
+                    x={-ITEM_WIDTH / 2}
+                    y={-ITEM_HEIGHT / 2}
+                    width={ITEM_WIDTH}
+                    height={ITEM_HEIGHT}
                     rx={18}
                     fill="#FFFFFF"
                     stroke={isSelected ? "#E85D3F" : "#E7E5DF"}
@@ -891,7 +1156,7 @@ export default function PhysicsCanvas({
                     filter="url(#krum-pill-shadow)"
                   />
                   <text
-                    x={-width / 2 + 18}
+                    x={-ITEM_WIDTH / 2 + 18}
                     y={5}
                     fontSize="16"
                     textAnchor="middle"
@@ -900,7 +1165,7 @@ export default function PhysicsCanvas({
                     {inferItemEmoji(item.name)}
                   </text>
                   <text
-                    x={-width / 2 + 34}
+                    x={-ITEM_WIDTH / 2 + 34}
                     y={-3}
                     fontSize="12"
                     fontWeight="700"
@@ -910,7 +1175,7 @@ export default function PhysicsCanvas({
                     {shortName}
                   </text>
                   <text
-                    x={-width / 2 + 34}
+                    x={-ITEM_WIDTH / 2 + 34}
                     y={14}
                     fontSize="12"
                     fontWeight="600"
@@ -924,7 +1189,7 @@ export default function PhysicsCanvas({
                   {assigned.slice(0, 3).map((p, idx) => (
                     <circle
                       key={p.id}
-                      cx={width / 2 - 14 - idx * 9}
+                      cx={ITEM_WIDTH / 2 - 14 - idx * 9}
                       cy={0}
                       r={4}
                       fill={p.color}
@@ -943,12 +1208,10 @@ export default function PhysicsCanvas({
             {bill.participants.map((p) => {
               const totalLabel = formatRupiah(split.individualTotals[p.id] ?? 0);
               const isHover = hoveredFriendId === p.id;
+              const isSpotlit = activeSpotlightId === p.id;
+              const isDimmed = Boolean(activeSpotlightId && !isSpotlit);
               const isSultan = split.badges[p.id]?.key === "sultan";
-              const pillWidth = Math.max(
-                148,
-                Math.max(p.name.length, totalLabel.length) * 8 + 70
-              );
-              const pillHeight = 60;
+              const pillWidth = getParticipantPillWidth(p.name, totalLabel);
 
               return (
                 <g
@@ -958,54 +1221,69 @@ export default function PhysicsCanvas({
                     else nodeElsRef.current.delete(p.id);
                   }}
                   className="krum-node-friend"
+                  style={{
+                    opacity: isDimmed ? 0.28 : 1,
+                    transition: "opacity 160ms ease",
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isSpotlit}
                   aria-label={`${p.name} ${totalLabel}`}
                   onPointerDown={(e) => startNodeDrag(e, p.id, "move-friend")}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSpotlightFriendId((prev) => (prev === p.id ? null : p.id));
+                    }
+                  }}
                 >
-                  {isHover && (
+                  {(isHover || isSpotlit) && (
                     <rect
                       x={-pillWidth / 2 - 6}
-                      y={-pillHeight / 2 - 6}
+                      y={-FRIEND_HEIGHT / 2 - 6}
                       width={pillWidth + 12}
-                      height={pillHeight + 12}
+                      height={FRIEND_HEIGHT + 12}
                       rx={36}
                       fill="none"
                       stroke={p.color}
-                      strokeWidth={2.2}
-                      strokeDasharray="6 4"
+                      strokeWidth={isSpotlit ? 2.4 : 2.2}
+                      strokeDasharray={isHover ? "6 4" : undefined}
+                      strokeOpacity={isSpotlit ? 0.65 : 1}
                       pointerEvents="none"
                     />
                   )}
                   <rect
+                    className="krum-node-shell"
                     x={-pillWidth / 2}
-                    y={-pillHeight / 2}
+                    y={-FRIEND_HEIGHT / 2}
                     width={pillWidth}
-                    height={pillHeight}
-                    rx={30}
+                    height={FRIEND_HEIGHT}
+                    rx={29}
                     fill="#FFFFFF"
                     stroke={p.color}
-                    strokeOpacity={isHover ? 1 : 0.45}
-                    strokeWidth={isHover ? 2.6 : 2}
+                    strokeOpacity={isHover || isSpotlit ? 1 : 0.45}
+                    strokeWidth={isHover || isSpotlit ? 2.5 : 2}
                     filter="url(#krum-pill-shadow)"
                   />
                   <circle
-                    cx={-pillWidth / 2 + 30}
+                    cx={-pillWidth / 2 + 29}
                     cy={0}
-                    r={21}
+                    r={20}
                     fill={p.color}
                     fillOpacity={0.14}
                     pointerEvents="none"
                   />
                   <text
-                    x={-pillWidth / 2 + 30}
+                    x={-pillWidth / 2 + 29}
                     y={6}
-                    fontSize="20"
+                    fontSize="19"
                     textAnchor="middle"
                     pointerEvents="none"
                   >
                     {p.emoji}
                   </text>
                   <text
-                    x={-pillWidth / 2 + 60}
+                    x={-pillWidth / 2 + 57}
                     y={-4}
                     fontSize="13"
                     fontWeight="700"
@@ -1016,7 +1294,7 @@ export default function PhysicsCanvas({
                     {isSultan ? " 👑" : ""}
                   </text>
                   <text
-                    x={-pillWidth / 2 + 60}
+                    x={-pillWidth / 2 + 57}
                     y={15}
                     fontSize="12"
                     fontWeight="600"
@@ -1033,78 +1311,43 @@ export default function PhysicsCanvas({
         </g>
       </svg>
 
-      {/* Bottom-left Quick Assign Dock OR Hint Pill */}
+      {/* Bottom-left Quick Assign Dock OR Spotlight / Hint Pill */}
       {selectedItem ? (
-        <div className="absolute bottom-3 left-3 z-30 max-w-[min(520px,calc(100%-24px))]">
-          <div className="krum-card-float p-3.5 flex flex-col gap-2.5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-base">{inferItemEmoji(selectedItem.name)}</span>
-                <span className="font-bold text-sm truncate">
-                  {selectedItem.name}
-                </span>
-                <span
-                  className="krum-mono text-xs font-semibold shrink-0"
-                  style={{ color: "var(--krum-muted)" }}
-                >
-                  {selectedItem.quantity}× ·{" "}
-                  {formatRupiah(selectedItem.price * selectedItem.quantity)}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => onSelectItem(null)}
-                className="krum-btn-secondary w-7 h-7 inline-flex items-center justify-center shrink-0"
-                aria-label={t("close_dock_aria")}
-              >
-                <X className="size-3.5" />
-              </button>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {bill.participants.map((p) => {
-                const active = selectedAssignedIds.has(p.id);
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onToggleTether(selectedItem.id, p.id)}
-                    className="krum-assign-chip"
-                    style={{ "--chip-color": p.color } as React.CSSProperties}
-                  >
-                    <span>{p.emoji}</span>
-                    <span>{p.name}</span>
-                    {active && <span style={{ color: p.color }}>✓</span>}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div
-              className="flex items-center gap-2 pt-2"
-              style={{ borderTop: "1px solid var(--krum-border)" }}
+        <QuickAssignDock
+          bill={bill}
+          item={selectedItem}
+          assignedIds={selectedAssignedIds}
+          onClose={() => onSelectItem(null)}
+          onToggleTether={onToggleTether}
+          onSplitItemWithAll={onSplitItemWithAll}
+          onClearItemTethers={onClearItemTethers}
+        />
+      ) : activeSpotlightId ? (
+        <div className="absolute bottom-3 left-3 z-20 max-w-[min(440px,calc(100%-24px))]">
+          <div
+            className="krum-card px-3.5 py-2 flex items-center gap-2 text-xs"
+            style={{ borderRadius: 9999 }}
+          >
+            <span>{participantById.get(activeSpotlightId)?.emoji}</span>
+            <span className="font-semibold">
+              {participantById.get(activeSpotlightId)?.name}
+            </span>
+            <span style={{ color: "var(--krum-muted)" }}>
+              · {t("spotlight_clear")}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSpotlightFriendId(null)}
+              className="bg-transparent border-0 p-0.5 cursor-pointer shrink-0 opacity-70 hover:opacity-100"
+              aria-label={t("spotlight_clear")}
             >
-              <button
-                type="button"
-                onClick={() => onSplitItemWithAll(selectedItem.id)}
-                className="krum-btn-primary px-3 py-1.5 text-xs"
-              >
-                {t("split_all")}
-              </button>
-              <button
-                type="button"
-                onClick={() => onClearItemTethers(selectedItem.id)}
-                className="krum-btn-secondary px-3 py-1.5 text-xs"
-              >
-                {t("clear_links_btn")}
-              </button>
-            </div>
+              <X className="size-3.5" />
+            </button>
           </div>
         </div>
       ) : (
         (showHint || isAboutToClear) && (
-          <div className="absolute bottom-3 left-3 z-20 max-w-[min(440px,calc(100%-24px))]">
+          <div className="absolute bottom-3 left-3 z-20 max-w-[min(460px,calc(100%-24px))]">
             <div
               className="krum-card px-3.5 py-2 flex items-center gap-2 text-xs"
               style={{
@@ -1123,9 +1366,7 @@ export default function PhysicsCanvas({
                 <Info className="size-3.5 shrink-0" />
               )}
               <span>
-                {isAboutToClear
-                  ? t("canvas_release_clear")
-                  : t("canvas_hint")}
+                {isAboutToClear ? t("canvas_release_clear") : t("canvas_hint")}
               </span>
               {!isAboutToClear && (
                 <button
@@ -1140,26 +1381,6 @@ export default function PhysicsCanvas({
             </div>
           </div>
         )
-      )}
-
-      {/* Desktop Floating Sunlit Mini Recap Card */}
-      {bill.participants.length > 0 && (
-        <div className="krum-mini-recap absolute bottom-3 right-3 z-20 w-[280px]">
-          <ShareRecapCard
-            bill={bill}
-            split={split}
-            compact
-            actionSlot={
-              <button
-                type="button"
-                onClick={onOpenShareDialog}
-                className="krum-btn-primary w-full py-2 text-xs"
-              >
-                {t("settle_btn")}
-              </button>
-            }
-          />
-        </div>
       )}
     </div>
   );

@@ -1,17 +1,24 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import { Sparkles, Receipt, Copy, Plus } from "lucide-react";
+import { Sparkles, Receipt, Users, Share2, Copy, Plus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useKrumStore } from "@/hooks/useKrumStore";
 import KrumLogo from "@/components/KrumLogo";
 import LanguageToggle from "@/components/LanguageToggle";
-import WorkspaceSidebar from "@/components/WorkspaceSidebar";
+import TopWorkspaceBar, { type LayoutMode } from "@/components/TopWorkspaceBar";
+import WorkspaceSidebar, { type SidebarTab } from "@/components/WorkspaceSidebar";
 import PhysicsCanvas from "@/components/PhysicsCanvas";
 import ShareRecapCard from "@/components/ShareRecapCard";
+
+type MobileView = "canvas" | SidebarTab;
 
 export default function WorkspacePage() {
   const { t } = useTranslation();
   const store = useKrumStore();
-  const [mobilePane, setMobilePane] = useState<"canvas" | "sidebar">("canvas");
+
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>("split");
+  const [activeTab, setActiveTab] = useState<SidebarTab>("items");
+  const [mobileView, setMobileView] = useState<MobileView>("canvas");
+  const [showSettings, setShowSettings] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -39,6 +46,18 @@ export default function WorkspacePage() {
       window.clearTimeout(toastTimerRef.current);
     }
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2200);
+  }, []);
+
+  const handleMobileNav = (view: MobileView) => {
+    setMobileView(view);
+    if (view !== "canvas") {
+      setActiveTab(view);
+    }
+  };
+
+  const handleChangeTab = useCallback((tab: SidebarTab) => {
+    setActiveTab(tab);
+    setMobileView((prev) => (prev === "canvas" ? prev : tab));
   }, []);
 
   // Keep selectedItemId valid if item is deleted or bill switches
@@ -128,25 +147,21 @@ export default function WorkspacePage() {
   }
 
   return (
-    <main className="krum-workspace krum-canvas-bg" data-mobile-pane={mobilePane}>
+    <div className="krum-shell krum-canvas-bg">
       {toast && (
         <div className="krum-toast" role="status" aria-live="polite">
           {toast}
         </div>
       )}
 
-      <WorkspaceSidebar
+      <TopWorkspaceBar
         bills={store.bills}
         activeBill={store.activeBill}
         split={store.split}
-        selectedItemId={validSelectedItemId}
-        geminiApiKey={store.geminiApiKey}
-        canUndo={store.canUndo}
-        shareDialogOpen={shareDialogOpen}
-        onSetShareDialogOpen={setShareDialogOpen}
-        onSelectItem={setSelectedItemId}
-        onSetGeminiApiKey={store.setGeminiApiKey}
-        onUndo={store.undo}
+        layoutMode={layoutMode}
+        showSettings={showSettings}
+        onChangeLayoutMode={setLayoutMode}
+        onToggleSettings={() => setShowSettings((prev) => !prev)}
         onSwitchBill={(id) => {
           setSelectedItemId(null);
           store.switchBill(id);
@@ -160,65 +175,156 @@ export default function WorkspacePage() {
           store.deleteBill(id);
         }}
         onBillNameChange={store.setBillName}
-        onAddItem={store.addItem}
-        onUpdateItem={store.updateItem}
-        onDeleteItem={store.deleteItem}
-        onAddParsedItems={store.addParsedItems}
-        onToggleItemAll={store.splitItemWithAll}
-        onSplitAllItems={store.splitAllItemsEqually}
-        onSetTax={store.setTax}
-        onSetServiceCharge={store.setServiceCharge}
-        onSetDiscount={store.setDiscount}
-        onSetOtherFees={store.setOtherFees}
-        onAddParticipant={store.addParticipant}
-        onUpdateParticipant={store.updateParticipant}
-        onDeleteParticipant={store.deleteParticipant}
-        onSetPayerId={store.setPayerId}
-        onSetPaymentNote={store.setPaymentNote}
-        generateShareUrl={store.generateShareUrl}
-        onNotify={notify}
-      />
-
-      <PhysicsCanvas
-        bill={store.activeBill}
-        split={store.split}
-        selectedItemId={validSelectedItemId}
-        onSelectItem={setSelectedItemId}
-        onToggleTether={store.toggleTether}
-        onAddTether={store.addTether}
-        onClearItemTethers={store.clearItemTethers}
-        onSplitItemWithAll={store.splitItemWithAll}
-        onClearActiveBill={store.clearActiveBill}
         onOpenShareDialog={() => setShareDialogOpen(true)}
       />
 
-      {/* Mobile Bottom Switcher */}
-      <nav className="krum-mobile-nav" aria-label="Workspace view">
+      {/* Collapsible API Key Settings Panel (accessible across all layout modes) */}
+      {showSettings && (
+        <div
+          className="px-4 py-3 shrink-0"
+          style={{
+            background: "var(--krum-surface)",
+            borderBottom: "1px solid var(--krum-border)",
+          }}
+        >
+          <div className="max-w-3xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="text-xs font-bold">{t("settings_title")}</h3>
+              <p
+                className="text-xs leading-relaxed mt-0.5"
+                style={{ color: "var(--krum-muted)" }}
+              >
+                {t("settings_desc")}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 sm:w-[320px]">
+              <input
+                type="password"
+                value={store.geminiApiKey}
+                onChange={(e) => store.setGeminiApiKey(e.target.value)}
+                placeholder={t("settings_placeholder")}
+                aria-label={t("settings_placeholder")}
+                className="krum-input krum-mono py-1.5 text-xs flex-1 min-w-0"
+              />
+              {store.geminiApiKey && (
+                <button
+                  type="button"
+                  onClick={() => store.setGeminiApiKey("")}
+                  className="krum-btn-secondary px-2.5 py-1.5 text-xs shrink-0"
+                  style={{ color: "var(--krum-danger-fg)" }}
+                >
+                  {t("settings_clear")}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowSettings(false)}
+                className="krum-btn-secondary w-8 h-8 inline-flex items-center justify-center shrink-0"
+                aria-label={t("share_dialog_close")}
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <main
+        className="krum-workspace-body"
+        data-layout={layoutMode}
+        data-mobile-view={mobileView}
+      >
+        <WorkspaceSidebar
+          activeBill={store.activeBill}
+          split={store.split}
+          activeTab={activeTab}
+          isExpandedLayout={layoutMode === "manage"}
+          selectedItemId={validSelectedItemId}
+          geminiApiKey={store.geminiApiKey}
+          shareDialogOpen={shareDialogOpen}
+          onChangeTab={handleChangeTab}
+          onSetShareDialogOpen={setShareDialogOpen}
+          onRequireSettings={() => setShowSettings(true)}
+          onSelectItem={setSelectedItemId}
+          onBillNameChange={store.setBillName}
+          onAddItem={store.addItem}
+          onUpdateItem={store.updateItem}
+          onDeleteItem={store.deleteItem}
+          onAddParsedItems={store.addParsedItems}
+          onToggleItemAll={store.splitItemWithAll}
+          onSplitAllItems={store.splitAllItemsEqually}
+          onSplitUnassignedItems={store.splitUnassignedItemsEqually}
+          onSetTax={store.setTax}
+          onSetServiceCharge={store.setServiceCharge}
+          onSetDiscount={store.setDiscount}
+          onSetOtherFees={store.setOtherFees}
+          onAddParticipant={store.addParticipant}
+          onUpdateParticipant={store.updateParticipant}
+          onDeleteParticipant={store.deleteParticipant}
+          onSetPayerId={store.setPayerId}
+          onSetPaymentNote={store.setPaymentNote}
+          onToggleParticipantSettled={store.toggleParticipantSettled}
+          generateShareUrl={store.generateShareUrl}
+          onNotify={notify}
+        />
+
+        <PhysicsCanvas
+          bill={store.activeBill}
+          split={store.split}
+          selectedItemId={validSelectedItemId}
+          onSelectItem={setSelectedItemId}
+          onToggleTether={store.toggleTether}
+          onAddTether={store.addTether}
+          onClearItemTethers={store.clearItemTethers}
+          onSplitItemWithAll={store.splitItemWithAll}
+          onSplitUnassignedItems={store.splitUnassignedItemsEqually}
+          onClearActiveBill={store.clearActiveBill}
+        />
+      </main>
+
+      {/* Mobile 4-Tab Bottom Navigation Bar */}
+      <nav className="krum-mobile-bottom-nav" aria-label="Workspace view">
         <button
           type="button"
-          onClick={() => setMobilePane("canvas")}
-          className={
-            mobilePane === "canvas"
-              ? "krum-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5"
-              : "krum-btn-secondary border-0 px-4 py-2 text-xs inline-flex items-center gap-1.5"
-          }
+          className="krum-mobile-nav-item"
+          aria-pressed={mobileView === "canvas"}
+          onClick={() => handleMobileNav("canvas")}
         >
-          <Sparkles className="size-3.5" />
+          <Sparkles className="size-4" />
           <span>{t("mob_canvas")}</span>
         </button>
         <button
           type="button"
-          onClick={() => setMobilePane("sidebar")}
-          className={
-            mobilePane === "sidebar"
-              ? "krum-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5"
-              : "krum-btn-secondary border-0 px-4 py-2 text-xs inline-flex items-center gap-1.5"
-          }
+          className="krum-mobile-nav-item"
+          aria-pressed={mobileView === "items"}
+          onClick={() => handleMobileNav("items")}
         >
-          <Receipt className="size-3.5" />
-          <span>{t("mob_manage")}</span>
+          <Receipt className="size-4" />
+          <span>
+            {t("tab_items")} ({store.activeBill.items.length})
+          </span>
+        </button>
+        <button
+          type="button"
+          className="krum-mobile-nav-item"
+          aria-pressed={mobileView === "crew"}
+          onClick={() => handleMobileNav("crew")}
+        >
+          <Users className="size-4" />
+          <span>
+            {t("tab_crew")} ({store.activeBill.participants.length})
+          </span>
+        </button>
+        <button
+          type="button"
+          className="krum-mobile-nav-item"
+          aria-pressed={mobileView === "recap"}
+          onClick={() => handleMobileNav("recap")}
+        >
+          <Share2 className="size-4" />
+          <span>{t("tab_recap")}</span>
         </button>
       </nav>
-    </main>
+    </div>
   );
 }

@@ -31,6 +31,7 @@ export interface BillSession {
   otherFees: number;
   payerId: string | null;
   paymentNote: string;
+  settledParticipantIds?: string[];
 }
 
 export interface GamifiedBadge {
@@ -50,6 +51,7 @@ export interface SettlementTransfer {
   from: Participant;
   to: Participant;
   amount: number;
+  isSettled: boolean;
 }
 
 export interface SplitCalculation {

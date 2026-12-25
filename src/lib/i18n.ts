@@ -169,6 +169,23 @@ const resources = {
       canvas_aria: "Kanvas interaktif pembagian tagihan Krum",
       close_dock_aria: "Tutup panel bagi cepat",
 
+      // Workspace layout & misc
+      mode_split: "Split",
+      mode_canvas: "Kanvas",
+      mode_manage: "Kelola",
+      fit_view: "Paskan Layar",
+      split_unassigned_btn: "Bagi Sisa",
+      settled_paid: "Lunas",
+      mark_settled: "Tandai lunas",
+      recap_meta_counts: "{{people}} teman · {{items}} item",
+      spotlight_clear: "Klik lagi atau area kosong untuk batal sorot",
+      preset_pb1: "PB1 10%",
+      preset_ppn: "PPN 11%",
+      preset_svc_5: "5%",
+      preset_svc_7: "7%",
+      charges_summary_zero: "Belum ada tambahan",
+      scan_compact_btn: "Scan",
+
       // Mobile nav
       mob_canvas: "Kanvas",
       mob_manage: "Kelola Bill",
@@ -333,6 +350,23 @@ const resources = {
       zoom_reset: "Reset view",
       canvas_aria: "Interactive Krum split bill canvas",
       close_dock_aria: "Close quick assign panel",
+
+      // Workspace layout & misc
+      mode_split: "Split",
+      mode_canvas: "Canvas",
+      mode_manage: "Manage",
+      fit_view: "Fit view",
+      split_unassigned_btn: "Split Rest",
+      settled_paid: "Paid",
+      mark_settled: "Mark paid",
+      recap_meta_counts: "{{people}} people · {{items}} items",
+      spotlight_clear: "Tap again or background to clear focus",
+      preset_pb1: "PB1 10%",
+      preset_ppn: "PPN 11%",
+      preset_svc_5: "5%",
+      preset_svc_7: "7%",
+      charges_summary_zero: "No extras yet",
+      scan_compact_btn: "Scan",
 
       // Mobile nav
       mob_canvas: "Canvas",

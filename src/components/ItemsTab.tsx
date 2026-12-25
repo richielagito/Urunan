@@ -1,20 +1,19 @@
 import React, { useState } from "react";
-import { Plus, Trash2, Check } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { BillSession } from "@/types/bill";
+import type { BillSession, SplitCalculation } from "@/types/bill";
 import type { ParsedItem } from "@/lib/gemini";
-import {
-  formatRupiah,
-  formatRupiahInput,
-  parseRupiahInput,
-  inferItemEmoji,
-} from "@/lib/format";
+import { formatRupiahInput, parseRupiahInput } from "@/lib/format";
 import ReceiptScanner from "@/components/ReceiptScanner";
+import ItemCard from "@/components/ItemCard";
+import ChargesAccordion from "@/components/ChargesAccordion";
 
 interface ItemsTabProps {
   bill: BillSession;
+  split: SplitCalculation;
   selectedItemId: string | null;
   geminiApiKey: string;
+  isExpandedLayout?: boolean;
   onSelectItem: (itemId: string | null) => void;
   onRequireSettings: () => void;
   onAddItem: (name: string, price: number, quantity: number) => string;
@@ -23,6 +22,7 @@ interface ItemsTabProps {
   onAddParsedItems: (items: ParsedItem[]) => void;
   onToggleItemAll: (itemId: string) => void;
   onSplitAllItems: () => void;
+  onSplitUnassignedItems: () => void;
   onSetTax: (value: number) => void;
   onSetServiceCharge: (value: number) => void;
   onSetDiscount: (value: number) => void;
@@ -33,8 +33,10 @@ interface ItemsTabProps {
 
 export default function ItemsTab({
   bill,
+  split,
   selectedItemId,
   geminiApiKey,
+  isExpandedLayout = false,
   onSelectItem,
   onRequireSettings,
   onAddItem,
@@ -43,6 +45,7 @@ export default function ItemsTab({
   onAddParsedItems,
   onToggleItemAll,
   onSplitAllItems,
+  onSplitUnassignedItems,
   onSetTax,
   onSetServiceCharge,
   onSetDiscount,
@@ -54,7 +57,6 @@ export default function ItemsTab({
   const [newName, setNewName] = useState("");
   const [newQty, setNewQty] = useState("1");
   const [newPrice, setNewPrice] = useState("");
-  const [draftQty, setDraftQty] = useState<{ id: string; value: string } | null>(null);
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,25 +72,8 @@ export default function ItemsTab({
     if (createdId) onSelectItem(createdId);
   };
 
-  const netExtras =
-    bill.tax + bill.serviceCharge + bill.otherFees - bill.discount;
-
-  return (
-    <div className="p-4 flex flex-col gap-4">
-      <ReceiptScanner
-        geminiApiKey={geminiApiKey}
-        billName={bill.billName}
-        onRequireSettings={onRequireSettings}
-        onParsedItems={onAddParsedItems}
-        onTaxDetected={onSetTax}
-        onServiceDetected={onSetServiceCharge}
-        onDiscountDetected={onSetDiscount}
-        onOtherFeesDetected={onSetOtherFees}
-        onBillNameDetected={onSetBillName}
-        onNotify={onNotify}
-      />
-
-      {/* Add Item Form */}
+  const quickAddBlock = (
+    <div className="flex flex-col gap-3">
       <form
         onSubmit={handleAddSubmit}
         className="p-3 flex flex-col gap-2.5"
@@ -102,16 +87,19 @@ export default function ItemsTab({
           <h3 className="text-xs font-bold" style={{ color: "var(--krum-ink)" }}>
             {t("add_item_title")}
           </h3>
-          {bill.items.length > 0 && bill.participants.length > 0 && (
-            <button
-              type="button"
-              onClick={onSplitAllItems}
-              className="text-xs font-semibold bg-transparent border-0 cursor-pointer underline"
-              style={{ color: "var(--krum-accent)" }}
-            >
-              {t("split_all_items")}
-            </button>
-          )}
+          <ReceiptScanner
+            compact
+            geminiApiKey={geminiApiKey}
+            billName={bill.billName}
+            onRequireSettings={onRequireSettings}
+            onParsedItems={onAddParsedItems}
+            onTaxDetected={onSetTax}
+            onServiceDetected={onSetServiceCharge}
+            onDiscountDetected={onSetDiscount}
+            onOtherFeesDetected={onSetOtherFees}
+            onBillNameDetected={onSetBillName}
+            onNotify={onNotify}
+          />
         </div>
 
         <input
@@ -123,10 +111,10 @@ export default function ItemsTab({
           className="krum-input py-2"
         />
 
-        <div className="grid grid-cols-[68px_1fr_auto] gap-2 items-center">
+        <div className="grid grid-cols-[62px_1fr_auto] gap-2 items-center">
           <div className="relative flex items-center">
             <span
-              className="absolute left-2.5 text-xs pointer-events-none select-none"
+              className="absolute left-2 text-xs pointer-events-none select-none"
               style={{ color: "var(--krum-muted)" }}
             >
               ×
@@ -137,7 +125,7 @@ export default function ItemsTab({
               value={newQty}
               onChange={(e) => setNewQty(e.target.value)}
               aria-label={t("item_qty_aria")}
-              className="krum-input krum-mono py-2 pl-6 pr-2 text-center"
+              className="krum-input krum-mono py-2 pl-5 pr-1 text-center"
             />
           </div>
 
@@ -167,309 +155,109 @@ export default function ItemsTab({
             aria-label={t("add_btn")}
           >
             <Plus className="size-4" />
-            <span className="hidden sm:inline">{t("add_btn")}</span>
+            <span>{t("add_btn")}</span>
           </button>
         </div>
       </form>
 
-      {/* Items List */}
-      <div className="flex flex-col gap-2">
-        <h3 className="text-xs font-bold px-0.5" style={{ color: "var(--krum-muted)" }}>
+      <ChargesAccordion
+        bill={bill}
+        itemSubtotal={split.itemSubtotal}
+        defaultOpen={isExpandedLayout}
+        onSetTax={onSetTax}
+        onSetServiceCharge={onSetServiceCharge}
+        onSetDiscount={onSetDiscount}
+        onSetOtherFees={onSetOtherFees}
+      />
+    </div>
+  );
+
+  const itemsListBlock = (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2 px-0.5 flex-wrap">
+        <h3 className="text-xs font-bold" style={{ color: "var(--krum-muted)" }}>
           {t("items_list_title")} ({bill.items.length})
         </h3>
-
-        {bill.items.length === 0 ? (
-          <div
-            className="p-5 text-center text-xs"
-            style={{
-              color: "var(--krum-muted)",
-              border: "1px dashed var(--krum-border-strong)",
-              borderRadius: "var(--krum-radius-md)",
-            }}
-          >
-            {t("no_items_desc")}
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {bill.items.map((item) => {
-              const tether = bill.tethers.find((th) => th.itemId === item.id);
-              const assignedSet = new Set(tether?.participantIds ?? []);
-              const assignedParticipants = tether
-                ? bill.participants.filter((p) => assignedSet.has(p.id))
-                : [];
-              const splitCount = assignedParticipants.length;
-              const allLinked =
-                bill.participants.length > 0 &&
-                splitCount === bill.participants.length;
-              const isSelected = selectedItemId === item.id;
-              const lineTotal = item.price * item.quantity;
-
-              return (
-                <div
-                  key={item.id}
-                  data-selected={isSelected}
-                  className="krum-item-card flex flex-col gap-2"
-                >
-                  <div className="flex items-start gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onSelectItem(isSelected ? null : item.id)}
-                      className="text-lg leading-none mt-0.5 bg-transparent border-0 p-0 cursor-pointer shrink-0"
-                      aria-label={`Select ${item.name}`}
-                      title={item.name}
-                    >
-                      {inferItemEmoji(item.name)}
-                    </button>
-
-                    <div className="flex-1 min-w-0 flex flex-col gap-1">
-                      <input
-                        type="text"
-                        value={item.name}
-                        aria-label={t("item_name_aria")}
-                        onChange={(e) =>
-                          onUpdateItem(
-                            item.id,
-                            e.target.value,
-                            item.price,
-                            item.quantity
-                          )
-                        }
-                        className="krum-inline-input font-bold text-sm w-full"
-                      />
-
-                      <div className="flex items-center flex-wrap gap-2 text-xs">
-                        <div className="inline-flex items-center gap-0.5">
-                          <span style={{ color: "var(--krum-muted)" }}>×</span>
-                          <input
-                            type="number"
-                            min="1"
-                            aria-label={t("item_qty_aria")}
-                            value={
-                              draftQty?.id === item.id
-                                ? draftQty.value
-                                : item.quantity
-                            }
-                            onFocus={() =>
-                              setDraftQty({
-                                id: item.id,
-                                value: String(item.quantity),
-                              })
-                            }
-                            onChange={(e) =>
-                              setDraftQty({ id: item.id, value: e.target.value })
-                            }
-                            onBlur={() => {
-                              const parsed = parseInt(draftQty?.value ?? "", 10);
-                              const nextQty =
-                                Number.isNaN(parsed) || parsed < 1 ? 1 : parsed;
-                              onUpdateItem(
-                                item.id,
-                                item.name,
-                                item.price,
-                                nextQty
-                              );
-                              setDraftQty(null);
-                            }}
-                            className="krum-inline-input krum-mono w-10 text-center font-medium"
-                            style={{ color: "var(--krum-muted)" }}
-                          />
-                        </div>
-
-                        <div className="inline-flex items-center gap-0.5">
-                          <span style={{ color: "var(--krum-muted)" }}>Rp</span>
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            aria-label={t("item_price_aria")}
-                            value={formatRupiahInput(item.price)}
-                            onChange={(e) =>
-                              onUpdateItem(
-                                item.id,
-                                item.name,
-                                parseRupiahInput(e.target.value),
-                                item.quantity
-                              )
-                            }
-                            className="krum-inline-input krum-mono w-24 font-bold"
-                          />
-                        </div>
-
-                        {splitCount > 1 && (
-                          <span
-                            className="krum-mono text-xs"
-                            style={{ color: "var(--krum-muted)" }}
-                          >
-                            ({formatRupiah(lineTotal / splitCount)}/
-                            {t("each_short")})
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => onDeleteItem(item.id)}
-                      className="bg-transparent border-0 p-1 rounded-full cursor-pointer shrink-0 opacity-60 hover:opacity-100"
-                      style={{ color: "var(--krum-muted)" }}
-                      aria-label={t("delete_item_aria")}
-                    >
-                      <Trash2 className="size-4" />
-                    </button>
-                  </div>
-
-                  <div
-                    className="flex items-center justify-between gap-2 pt-2 flex-wrap"
-                    style={{ borderTop: "1px solid var(--krum-border)" }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onSelectItem(isSelected ? null : item.id)}
-                      className="flex items-center gap-1 bg-transparent border-0 p-0 cursor-pointer flex-wrap"
-                    >
-                      {splitCount === 0 ? (
-                        <span
-                          className="text-xs font-semibold px-2 py-0.5 rounded-full"
-                          style={{
-                            background: "var(--krum-warn-bg)",
-                            color: "var(--krum-warn-fg)",
-                          }}
-                        >
-                          {t("unassigned")}
-                        </span>
-                      ) : (
-                        assignedParticipants.map((p) => (
-                          <span
-                            key={p.id}
-                            title={p.name}
-                            className="w-6 h-6 rounded-full inline-flex items-center justify-center text-xs"
-                            style={{
-                              background: `color-mix(in srgb, ${p.color} 14%, #FFFFFF)`,
-                              border: `1.5px solid ${p.color}`,
-                            }}
-                          >
-                            {p.emoji}
-                          </span>
-                        ))
-                      )}
-                    </button>
-
-                    {bill.participants.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => onToggleItemAll(item.id)}
-                        className="krum-btn-secondary px-2.5 py-1 text-xs inline-flex items-center gap-1"
-                        style={
-                          allLinked
-                            ? {
-                                background: "var(--krum-success-bg)",
-                                color: "var(--krum-success-fg)",
-                                borderColor: "transparent",
-                              }
-                            : undefined
-                        }
-                      >
-                        {allLinked && <Check className="size-3" />}
-                        <span>{t("split_all")}</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Tax, Service, Discount & Other Fees */}
-      <div
-        className="p-3.5 flex flex-col gap-3"
-        style={{
-          background: "var(--krum-surface)",
-          border: "1px solid var(--krum-border)",
-          borderRadius: "var(--krum-radius-md)",
-        }}
-      >
-        <h3 className="text-xs font-bold" style={{ color: "var(--krum-ink)" }}>
-          {t("charges_title")}
-        </h3>
-
-        <div className="grid grid-cols-2 gap-2.5">
-          {[
-            {
-              id: "krum-tax",
-              label: t("tax_label"),
-              value: bill.tax,
-              onChange: onSetTax,
-            },
-            {
-              id: "krum-service",
-              label: t("service_label"),
-              value: bill.serviceCharge,
-              onChange: onSetServiceCharge,
-            },
-            {
-              id: "krum-discount",
-              label: t("discount_label"),
-              value: bill.discount,
-              onChange: onSetDiscount,
-            },
-            {
-              id: "krum-other",
-              label: t("other_fees_label"),
-              value: bill.otherFees,
-              onChange: onSetOtherFees,
-            },
-          ].map((field) => (
-            <label key={field.id} htmlFor={field.id} className="flex flex-col gap-1">
-              <span
-                className="text-xs font-medium"
-                style={{ color: "var(--krum-muted)" }}
+        {bill.items.length > 0 && bill.participants.length > 0 && (
+          <div className="flex items-center gap-2">
+            {split.unassignedItemCount > 0 && (
+              <button
+                type="button"
+                onClick={onSplitUnassignedItems}
+                className="text-xs font-semibold bg-transparent border-0 cursor-pointer underline"
+                style={{ color: "var(--krum-warn-fg)" }}
               >
-                {field.label}
-              </span>
-              <div className="relative flex items-center">
-                <span
-                  className="absolute left-2.5 text-xs pointer-events-none select-none"
-                  style={{ color: "var(--krum-muted)" }}
-                >
-                  Rp
-                </span>
-                <input
-                  id={field.id}
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="0"
-                  value={formatRupiahInput(field.value)}
-                  onChange={(e) =>
-                    field.onChange(parseRupiahInput(e.target.value))
-                  }
-                  className="krum-input krum-mono py-1.5 pl-8 pr-2 text-xs"
-                  style={
-                    field.id === "krum-discount" && field.value > 0
-                      ? { color: "var(--krum-success-fg)", fontWeight: 700 }
-                      : undefined
-                  }
-                />
-              </div>
-            </label>
-          ))}
-        </div>
-
-        {netExtras !== 0 && (
-          <div
-            className="pt-2 flex items-center justify-between text-xs font-semibold"
-            style={{
-              borderTop: "1px solid var(--krum-border)",
-              color: "var(--krum-muted)",
-            }}
-          >
-            <span>{t("additions_total")}</span>
-            <span className="krum-mono" style={{ color: "var(--krum-ink)" }}>
-              {netExtras > 0 ? `+${formatRupiah(netExtras)}` : formatRupiah(netExtras)}
-            </span>
+                {t("split_unassigned_btn")} ({split.unassignedItemCount})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onSplitAllItems}
+              className="text-xs font-semibold bg-transparent border-0 cursor-pointer underline"
+              style={{ color: "var(--krum-accent)" }}
+            >
+              {t("split_all_items")}
+            </button>
           </div>
         )}
       </div>
+
+      {bill.items.length === 0 ? (
+        <div
+          className="p-5 text-center text-xs"
+          style={{
+            color: "var(--krum-muted)",
+            border: "1px dashed var(--krum-border-strong)",
+            borderRadius: "var(--krum-radius-md)",
+          }}
+        >
+          {t("no_items_desc")}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {bill.items.map((item) => {
+            const tether = bill.tethers.find((th) => th.itemId === item.id);
+            const assignedSet = new Set(tether?.participantIds ?? []);
+            const assignedParticipants = tether
+              ? bill.participants.filter((p) => assignedSet.has(p.id))
+              : [];
+
+            return (
+              <ItemCard
+                key={item.id}
+                item={item}
+                participants={bill.participants}
+                assignedParticipants={assignedParticipants}
+                isSelected={selectedItemId === item.id}
+                onSelect={() =>
+                  onSelectItem(selectedItemId === item.id ? null : item.id)
+                }
+                onUpdate={(name, price, qty) =>
+                  onUpdateItem(item.id, name, price, qty)
+                }
+                onDelete={() => onDeleteItem(item.id)}
+                onToggleAll={() => onToggleItemAll(item.id)}
+              />
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+
+  if (isExpandedLayout) {
+    return (
+      <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-[1.15fr_0.85fr] gap-5 items-start">
+        {itemsListBlock}
+        {quickAddBlock}
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4 flex flex-col gap-4">
+      {quickAddBlock}
+      {itemsListBlock}
     </div>
   );
 }

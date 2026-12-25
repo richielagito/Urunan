@@ -683,6 +683,44 @@ export function useKrumStore() {
     }, true);
   }, [mutateActiveBill]);
 
+  const splitUnassignedItemsEqually = useCallback(() => {
+    mutateActiveBill((b) => {
+      const validIds = new Set(b.participants.map((p) => p.id));
+      const allIds = b.participants.map((p) => p.id);
+      if (allIds.length === 0) return b;
+      const tetherByItem = new Map(b.tethers.map((t) => [t.itemId, t]));
+      const nextTethers: Tether[] = [];
+
+      for (const item of b.items) {
+        const existing = tetherByItem.get(item.id);
+        const validAssigned = existing
+          ? existing.participantIds.filter((pid) => validIds.has(pid))
+          : [];
+        if (validAssigned.length > 0) {
+          nextTethers.push({ itemId: item.id, participantIds: validAssigned });
+        } else {
+          nextTethers.push({ itemId: item.id, participantIds: [...allIds] });
+        }
+      }
+      return { ...b, tethers: nextTethers };
+    }, true);
+  }, [mutateActiveBill]);
+
+  const toggleParticipantSettled = useCallback(
+    (participantId: string) => {
+      mutateActiveBill((b) => {
+        const current = new Set(b.settledParticipantIds ?? []);
+        if (current.has(participantId)) {
+          current.delete(participantId);
+        } else {
+          current.add(participantId);
+        }
+        return { ...b, settledParticipantIds: Array.from(current) };
+      }, true);
+    },
+    [mutateActiveBill]
+  );
+
   const clearActiveBill = useCallback(() => {
     mutateActiveBill(
       (b) => ({
@@ -696,6 +734,7 @@ export function useKrumStore() {
         otherFees: 0,
         payerId: null,
         paymentNote: "",
+        settledParticipantIds: [],
       }),
       true
     );
@@ -741,6 +780,8 @@ export function useKrumStore() {
     clearItemTethers,
     splitItemWithAll,
     splitAllItemsEqually,
+    splitUnassignedItemsEqually,
+    toggleParticipantSettled,
     clearActiveBill,
     generateShareUrl,
   };

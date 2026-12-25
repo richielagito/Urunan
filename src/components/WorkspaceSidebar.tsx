@@ -1,37 +1,30 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
-import { Undo2, Home, Settings, Receipt, Users, Share2 } from "lucide-react";
+import { Receipt, Users, Share2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { BillSession, SplitCalculation } from "@/types/bill";
 import type { ParsedItem } from "@/lib/gemini";
-import { formatRupiah, buildWhatsAppSummary } from "@/lib/format";
+import { buildWhatsAppSummary } from "@/lib/format";
 import { toJpeg } from "@/lib/html-to-image";
-import KrumLogo from "@/components/KrumLogo";
-import LanguageToggle from "@/components/LanguageToggle";
-import BillHistoryBar from "@/components/BillHistoryBar";
 import ItemsTab from "@/components/ItemsTab";
 import CrewTab from "@/components/CrewTab";
 import RecapTab from "@/components/RecapTab";
 import ShareRecapCard from "@/components/ShareRecapCard";
 import ShareDialog from "@/components/ShareDialog";
 
-type SidebarTab = "items" | "crew" | "recap";
+export type SidebarTab = "items" | "crew" | "recap";
 
 interface WorkspaceSidebarProps {
-  bills: BillSession[];
   activeBill: BillSession;
   split: SplitCalculation;
+  activeTab: SidebarTab;
+  isExpandedLayout: boolean;
   selectedItemId: string | null;
   geminiApiKey: string;
-  canUndo: boolean;
   shareDialogOpen: boolean;
+  onChangeTab: (tab: SidebarTab) => void;
   onSetShareDialogOpen: (open: boolean) => void;
+  onRequireSettings: () => void;
   onSelectItem: (itemId: string | null) => void;
-  onSetGeminiApiKey: (key: string) => void;
-  onUndo: () => void;
-  onSwitchBill: (id: string) => void;
-  onCreateBill: (title?: string) => void;
-  onDeleteBill: (id: string) => void;
   onBillNameChange: (name: string) => void;
   onAddItem: (name: string, price: number, quantity: number) => string;
   onUpdateItem: (id: string, name: string, price: number, quantity: number) => void;
@@ -39,6 +32,7 @@ interface WorkspaceSidebarProps {
   onAddParsedItems: (items: ParsedItem[]) => void;
   onToggleItemAll: (itemId: string) => void;
   onSplitAllItems: () => void;
+  onSplitUnassignedItems: () => void;
   onSetTax: (value: number) => void;
   onSetServiceCharge: (value: number) => void;
   onSetDiscount: (value: number) => void;
@@ -53,6 +47,7 @@ interface WorkspaceSidebarProps {
   onDeleteParticipant: (id: string) => void;
   onSetPayerId: (id: string | null) => void;
   onSetPaymentNote: (note: string) => void;
+  onToggleParticipantSettled: (participantId: string) => void;
   generateShareUrl: () => string;
   onNotify: (message: string) => void;
 }
@@ -60,20 +55,17 @@ interface WorkspaceSidebarProps {
 const TAB_KEYS: SidebarTab[] = ["items", "crew", "recap"];
 
 export default function WorkspaceSidebar({
-  bills,
   activeBill,
   split,
+  activeTab,
+  isExpandedLayout,
   selectedItemId,
   geminiApiKey,
-  canUndo,
   shareDialogOpen,
+  onChangeTab,
   onSetShareDialogOpen,
+  onRequireSettings,
   onSelectItem,
-  onSetGeminiApiKey,
-  onUndo,
-  onSwitchBill,
-  onCreateBill,
-  onDeleteBill,
   onBillNameChange,
   onAddItem,
   onUpdateItem,
@@ -81,6 +73,7 @@ export default function WorkspaceSidebar({
   onAddParsedItems,
   onToggleItemAll,
   onSplitAllItems,
+  onSplitUnassignedItems,
   onSetTax,
   onSetServiceCharge,
   onSetDiscount,
@@ -90,13 +83,11 @@ export default function WorkspaceSidebar({
   onDeleteParticipant,
   onSetPayerId,
   onSetPaymentNote,
+  onToggleParticipantSettled,
   generateShareUrl,
   onNotify,
 }: WorkspaceSidebarProps) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<SidebarTab>("items");
-  const [showSettings, setShowSettings] = useState(false);
   const [isSharingImage, setIsSharingImage] = useState(false);
 
   const captureRef = useRef<HTMLDivElement>(null);
@@ -108,6 +99,11 @@ export default function WorkspaceSidebar({
     crew: null,
     recap: null,
   });
+
+  const onChangeTabRef = useRef(onChangeTab);
+  useEffect(() => {
+    onChangeTabRef.current = onChangeTab;
+  }, [onChangeTab]);
 
   // Sync hidden="until-found" find-in-page beforematch events
   useEffect(() => {
@@ -125,7 +121,7 @@ export default function WorkspaceSidebar({
       } else {
         el.removeAttribute("hidden");
       }
-      const onMatch = () => setActiveTab(key);
+      const onMatch = () => onChangeTabRef.current(key);
       el.addEventListener("beforematch", onMatch);
       cleanups.push(() => el.removeEventListener("beforematch", onMatch));
     }
@@ -138,12 +134,12 @@ export default function WorkspaceSidebar({
     if (e.key === "ArrowRight") {
       e.preventDefault();
       const next = TAB_KEYS[(idx + 1) % TAB_KEYS.length];
-      setActiveTab(next);
+      onChangeTab(next);
       tabRefs.current[next]?.focus();
     } else if (e.key === "ArrowLeft") {
       e.preventDefault();
       const next = TAB_KEYS[(idx - 1 + TAB_KEYS.length) % TAB_KEYS.length];
-      setActiveTab(next);
+      onChangeTab(next);
       tabRefs.current[next]?.focus();
     }
   };
@@ -228,103 +224,11 @@ export default function WorkspaceSidebar({
 
   return (
     <aside className="krum-sidebar krum-card" aria-label="Bill controls">
-      {/* Header */}
-      <div className="px-4 pt-3.5 pb-3 flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <KrumLogo size={28} />
-          <div className="flex items-center gap-1.5">
-            <LanguageToggle />
-            <button
-              type="button"
-              onClick={onUndo}
-              disabled={!canUndo}
-              className="krum-btn-secondary w-8 h-8 inline-flex items-center justify-center"
-              title={t("undo")}
-              aria-label={t("undo")}
-            >
-              <Undo2 className="size-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                window.localStorage.removeItem("krum_has_visited");
-                navigate("/");
-              }}
-              className="krum-btn-secondary w-8 h-8 inline-flex items-center justify-center"
-              title={t("home_tooltip")}
-              aria-label={t("home_tooltip")}
-            >
-              <Home className="size-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowSettings((prev) => !prev)}
-              aria-pressed={showSettings}
-              className="krum-btn-secondary w-8 h-8 inline-flex items-center justify-center"
-              style={
-                showSettings
-                  ? {
-                      borderColor: "var(--krum-accent)",
-                      color: "var(--krum-accent)",
-                      background: "var(--krum-accent-soft)",
-                    }
-                  : undefined
-              }
-              title={t("settings_tooltip")}
-              aria-label={t("settings_tooltip")}
-            >
-              <Settings className="size-3.5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Collapsible API Key Panel */}
-        {showSettings && (
-          <div
-            className="p-3 flex flex-col gap-2"
-            style={{
-              background: "var(--krum-surface-subtle)",
-              border: "1px solid var(--krum-border)",
-              borderRadius: "var(--krum-radius-md)",
-            }}
-          >
-            <h3 className="text-xs font-bold">{t("settings_title")}</h3>
-            <p className="text-xs leading-relaxed" style={{ color: "var(--krum-muted)" }}>
-              {t("settings_desc")}
-            </p>
-            <div className="flex gap-2">
-              <input
-                type="password"
-                value={geminiApiKey}
-                onChange={(e) => onSetGeminiApiKey(e.target.value)}
-                placeholder={t("settings_placeholder")}
-                aria-label={t("settings_placeholder")}
-                className="krum-input krum-mono py-1.5 text-xs flex-1 min-w-0"
-              />
-              {geminiApiKey && (
-                <button
-                  type="button"
-                  onClick={() => onSetGeminiApiKey("")}
-                  className="krum-btn-secondary px-3 py-1.5 text-xs shrink-0"
-                  style={{ color: "var(--krum-danger-fg)" }}
-                >
-                  {t("settings_clear")}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        <BillHistoryBar
-          bills={bills}
-          activeBill={activeBill}
-          onSwitchBill={onSwitchBill}
-          onCreateBill={onCreateBill}
-          onDeleteBill={onDeleteBill}
-          onBillNameChange={onBillNameChange}
-        />
-
-        {/* Accessible Tabs */}
+      {/* Desktop-only pill tab strip (hidden on mobile where bottom nav drives activeTab) */}
+      <div
+        className="krum-sidebar-tabstrip px-4 pt-3.5 pb-3"
+        style={{ borderBottom: "1px solid var(--krum-border)" }}
+      >
         <div className="krum-tablist" role="tablist" aria-label="Bill sections">
           <button
             ref={(el) => {
@@ -335,7 +239,7 @@ export default function WorkspaceSidebar({
             id="krum-tab-items"
             aria-selected={activeTab === "items"}
             tabIndex={activeTab === "items" ? 0 : -1}
-            onClick={() => setActiveTab("items")}
+            onClick={() => onChangeTab("items")}
             onKeyDown={(e) => handleTabKeyDown(e, 0)}
             className="krum-tab"
           >
@@ -354,7 +258,7 @@ export default function WorkspaceSidebar({
             id="krum-tab-crew"
             aria-selected={activeTab === "crew"}
             tabIndex={activeTab === "crew" ? 0 : -1}
-            onClick={() => setActiveTab("crew")}
+            onClick={() => onChangeTab("crew")}
             onKeyDown={(e) => handleTabKeyDown(e, 1)}
             className="krum-tab"
           >
@@ -373,7 +277,7 @@ export default function WorkspaceSidebar({
             id="krum-tab-recap"
             aria-selected={activeTab === "recap"}
             tabIndex={activeTab === "recap" ? 0 : -1}
-            onClick={() => setActiveTab("recap")}
+            onClick={() => onChangeTab("recap")}
             onKeyDown={(e) => handleTabKeyDown(e, 2)}
             className="krum-tab"
           >
@@ -393,16 +297,19 @@ export default function WorkspaceSidebar({
         >
           <ItemsTab
             bill={activeBill}
+            split={split}
             selectedItemId={selectedItemId}
             geminiApiKey={geminiApiKey}
+            isExpandedLayout={isExpandedLayout}
             onSelectItem={onSelectItem}
-            onRequireSettings={() => setShowSettings(true)}
+            onRequireSettings={onRequireSettings}
             onAddItem={onAddItem}
             onUpdateItem={onUpdateItem}
             onDeleteItem={onDeleteItem}
             onAddParsedItems={onAddParsedItems}
             onToggleItemAll={onToggleItemAll}
             onSplitAllItems={onSplitAllItems}
+            onSplitUnassignedItems={onSplitUnassignedItems}
             onSetTax={onSetTax}
             onSetServiceCharge={onSetServiceCharge}
             onSetDiscount={onSetDiscount}
@@ -421,6 +328,7 @@ export default function WorkspaceSidebar({
           <CrewTab
             bill={activeBill}
             split={split}
+            isExpandedLayout={isExpandedLayout}
             onAddParticipant={onAddParticipant}
             onUpdateParticipant={onUpdateParticipant}
             onDeleteParticipant={onDeleteParticipant}
@@ -439,49 +347,15 @@ export default function WorkspaceSidebar({
             bill={activeBill}
             split={split}
             isSharingImage={isSharingImage}
+            isExpandedLayout={isExpandedLayout}
             onShareImage={handleShareImage}
             onCopyWhatsApp={handleCopyWhatsApp}
             onCopyLink={handleCopyLink}
             onOpenQrDialog={() => onSetShareDialogOpen(true)}
             onCopyPayment={handleCopyPayment}
+            onToggleParticipantSettled={onToggleParticipantSettled}
           />
         </div>
-      </div>
-
-      {/* Sticky Footer */}
-      <div
-        className="px-4 py-3 flex items-center justify-between gap-2"
-        style={{
-          borderTop: "1px solid var(--krum-border)",
-          background: "var(--krum-surface-subtle)",
-        }}
-      >
-        <div className="flex flex-col min-w-0">
-          <span
-            className="text-xs font-semibold truncate"
-            style={{
-              color: split.isSplitComplete
-                ? "var(--krum-success-fg)"
-                : "var(--krum-warn-fg)",
-            }}
-          >
-            {split.isSplitComplete
-              ? `✓ ${t("split_status_complete")}`
-              : t("split_status_partial", { count: split.unassignedItemCount })}
-          </span>
-          <span className="krum-mono text-base font-bold tracking-tight">
-            {formatRupiah(split.totalReceiptCost)}
-          </span>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => onSetShareDialogOpen(true)}
-          className="krum-btn-primary px-4 py-2 text-xs shrink-0 inline-flex items-center gap-1.5"
-        >
-          <Share2 className="size-3.5" />
-          <span>{t("settle_btn")}</span>
-        </button>
       </div>
 
       <ShareDialog

@@ -5,7 +5,11 @@ type PackedParticipant = [id: string, name: string, emoji: string, color: string
 type PackedItem = [id: string, name: string, price: number, quantity: number];
 type PackedTether = [itemId: string, participantIds: string[]];
 type PackedCharges = [tax: number, serviceCharge: number, discount: number, otherFees: number];
-type PackedPayer = [payerId: string | null, paymentNote: string];
+type PackedPayer = [
+  payerId: string | null,
+  paymentNote: string,
+  settledIds?: string[]
+];
 
 export type PackedBillV2 = [
   PackedParticipant[],
@@ -39,7 +43,11 @@ export function packBillForShare(bill: BillSession): PackedBillV2 {
     bill.discount || 0,
     bill.otherFees || 0,
   ];
-  const packedPayer: PackedPayer = [bill.payerId, bill.paymentNote || ""];
+  const settled = bill.settledParticipantIds ?? [];
+  const packedPayer: PackedPayer =
+    settled.length > 0
+      ? [bill.payerId, bill.paymentNote || "", settled]
+      : [bill.payerId, bill.paymentNote || ""];
 
   return [
     packedParticipants,
@@ -153,6 +161,10 @@ export function unpackSharedBill(raw: unknown): BillSession | null {
         : participants[0]?.id ?? null;
     const paymentNote =
       Array.isArray(rawPayer) && typeof rawPayer[1] === "string" ? rawPayer[1] : "";
+    const settledParticipantIds =
+      Array.isArray(rawPayer) && Array.isArray(rawPayer[2])
+        ? rawPayer[2].map(String)
+        : [];
 
     return {
       id: `shared_${Date.now()}`,
@@ -168,6 +180,7 @@ export function unpackSharedBill(raw: unknown): BillSession | null {
       otherFees,
       payerId,
       paymentNote,
+      settledParticipantIds,
     };
   }
 
