@@ -18,6 +18,7 @@ const eslintConfig = defineConfig([
     "dist/**",
     "node_modules/**",
     "coverage/**",
+    "src/lib/html-to-image.js",
   ]),
 ]);
 

@@ -6,7 +6,7 @@ export interface Options {
   canvasWidth?: number;
   canvasHeight?: number;
   cacheBust?: boolean;
-  style?: any;
+  style?: Partial<CSSStyleDeclaration>;
   pixelRatio?: number;
   skipAutoScale?: boolean;
 }
