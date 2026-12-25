@@ -17,6 +17,7 @@
     "@tailwindcss/vite": "^4.3.0",
     "canvas-confetti": "^1.9.4",
     "d3-force": "^3.0.0",
+    "fflate": "^0.8.4",
     "i18next": "^26.3.0",
     "lucide-react": "^1.16.0",
     "lz-string": "^1.5.0",

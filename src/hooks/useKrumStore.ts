@@ -9,7 +9,7 @@ import type {
 } from "@/types/bill";
 import { CERAMIC_COLORS } from "@/lib/format";
 import { calculateSplit } from "@/lib/splitMath";
-import { buildShareUrl, decodeShareHash } from "@/lib/shareCodec";
+import { buildShareUrl, decodeShareHash, isShareHash } from "@/lib/shareCodec";
 
 const BILLS_STORAGE_KEY = "krum_bills_v1";
 const ACTIVE_BILL_STORAGE_KEY = "krum_active_bill_v1";
@@ -362,7 +362,7 @@ export function useKrumStore() {
     setUndoCount(0);
     setIsReadOnly(false);
     setSharedBill(null);
-    if (typeof window !== "undefined" && window.location.hash.startsWith("#share=")) {
+    if (typeof window !== "undefined" && isShareHash(window.location.hash)) {
       window.history.replaceState(null, "", window.location.pathname);
     }
   }, []);
@@ -378,7 +378,7 @@ export function useKrumStore() {
     setUndoCount(0);
     setIsReadOnly(false);
     setSharedBill(null);
-    if (typeof window !== "undefined" && window.location.hash.startsWith("#share=")) {
+    if (typeof window !== "undefined" && isShareHash(window.location.hash)) {
       window.history.replaceState(null, "", window.location.pathname);
     }
   }, []);

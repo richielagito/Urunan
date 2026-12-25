@@ -4,6 +4,8 @@ import { MemoryRouter } from "react-router-dom";
 import "@/lib/i18n";
 import WorkspacePage from "@/pages/WorkspacePage";
 import ShareRecapCard from "@/components/ShareRecapCard";
+import RecapTab from "@/components/RecapTab";
+import ShareDialog from "@/components/ShareDialog";
 import { encodeShareHash } from "@/lib/shareCodec";
 import { calculateSplit } from "@/lib/splitMath";
 import type { BillSession } from "@/types/bill";
@@ -123,5 +125,63 @@ describe("ReadOnlyShareView & ShareRecapCard static export", () => {
     expect(screen.getByText(/Dibuat dengan/i)).toBeInTheDocument();
     expect(screen.queryByText(/split tanpa drama/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/teman · .* menu/i)).not.toBeInTheDocument();
+  });
+
+  it("shows Disalin (never OK) when clicking Salin Link in RecapTab and ShareDialog", async () => {
+    const onCopyLink = vi.fn();
+    const { unmount } = render(
+      <RecapTab
+        bill={SHARED_BILL}
+        split={calculateSplit(SHARED_BILL)}
+        isSharingImage={false}
+        onShareImage={vi.fn()}
+        onCopyWhatsApp={vi.fn()}
+        onCopyLink={onCopyLink}
+        onOpenQrDialog={vi.fn()}
+        onCopyPayment={vi.fn()}
+        onToggleParticipantSettled={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Salin Link/i }));
+    expect(onCopyLink).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Disalin")).toBeInTheDocument();
+    expect(screen.queryByText("OK")).not.toBeInTheDocument();
+    unmount();
+
+    const origShowModal = HTMLDialogElement.prototype.showModal;
+    const origClose = HTMLDialogElement.prototype.close;
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.setAttribute("open", "");
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.removeAttribute("open");
+    };
+
+    try {
+      const onDialogCopy = vi.fn();
+      render(
+        <ShareDialog
+          open
+          shareUrl="https://example.com/#S123ABC"
+          isSharingImage={false}
+          onClose={vi.fn()}
+          onCopyLink={onDialogCopy}
+          onCopyWhatsApp={vi.fn()}
+          onShareImage={vi.fn()}
+        />
+      );
+
+      const qrImg = await screen.findByAltText("Krum Share QR Code");
+      expect(qrImg.getAttribute("src")).toContain("data:image/svg+xml");
+
+      fireEvent.click(screen.getByRole("button", { name: /Salin Link/i }));
+      expect(onDialogCopy).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("Disalin")).toBeInTheDocument();
+      expect(screen.queryByText("OK")).not.toBeInTheDocument();
+    } finally {
+      HTMLDialogElement.prototype.showModal = origShowModal;
+      HTMLDialogElement.prototype.close = origClose;
+    }
   });
 });

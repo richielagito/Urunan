@@ -28,6 +28,15 @@ export default function ShareDialog({
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [qrError, setQrError] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   // Sync React open prop with native <dialog>.showModal() / close()
   useEffect(() => {
@@ -87,7 +96,19 @@ export default function ShareDialog({
   const handleCopy = () => {
     onCopyLink();
     setCopiedLink(true);
-    window.setTimeout(() => setCopiedLink(false), 1800);
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = window.setTimeout(() => setCopiedLink(false), 1800);
+  };
+
+  const handleDialogClose = () => {
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = null;
+    }
+    setCopiedLink(false);
+    onClose();
   };
 
   return (
@@ -95,7 +116,7 @@ export default function ShareDialog({
       ref={dialogRef}
       className="krum-dialog"
       aria-labelledby="krum-share-dialog-title"
-      onClose={onClose}
+      onClose={handleDialogClose}
       {...({ closedby: "any" } as Record<string, string>)}
     >
       <div className="krum-card-float p-5 flex flex-col gap-4">
@@ -130,7 +151,7 @@ export default function ShareDialog({
 
         <div className="flex flex-col items-center gap-3">
           <div
-            className="p-3 rounded-2xl border flex items-center justify-center w-[236px] h-[236px]"
+            className="p-3 rounded-2xl border flex items-center justify-center w-[264px] h-[264px]"
             style={{
               background: "#FFFFFF",
               borderColor: "var(--krum-border)",
@@ -144,8 +165,8 @@ export default function ShareDialog({
               <img
                 src={qrDataUrl}
                 alt="Krum Share QR Code"
-                width={212}
-                height={212}
+                width={240}
+                height={240}
                 className="block rounded-lg"
               />
             ) : (
@@ -173,7 +194,9 @@ export default function ShareDialog({
               {copiedLink ? (
                 <>
                   <Check className="size-3.5" style={{ color: "var(--krum-success-fg)" }} />
-                  <span>OK</span>
+                  <span style={{ color: "var(--krum-success-fg)" }}>
+                    {t("copied_short")}
+                  </span>
                 </>
               ) : (
                 <>

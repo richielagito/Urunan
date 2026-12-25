@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Copy, Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Participant } from "@/types/bill";
@@ -20,6 +20,15 @@ export default function PaymentInfoCard({
 }: PaymentInfoCardProps) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   const parsed = parsePaymentNote(paymentNote);
 
@@ -31,7 +40,10 @@ export default function PaymentInfoCard({
       void navigator.clipboard.writeText(parsed.copyValue).catch(() => {});
     }
     setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = window.setTimeout(() => setCopied(false), 1800);
   };
 
   return (

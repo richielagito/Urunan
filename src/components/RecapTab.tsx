@@ -1,5 +1,5 @@
 import { Share2, Copy, Check, QrCode, MessageSquare, CheckCircle2, Circle } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BillSession, SplitCalculation } from "@/types/bill";
 import { formatRupiah } from "@/lib/format";
@@ -32,11 +32,23 @@ export default function RecapTab({
 }: RecapTabProps) {
   const { t } = useTranslation();
   const [copiedLink, setCopiedLink] = useState(false);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleLinkClick = () => {
     onCopyLink();
     setCopiedLink(true);
-    window.setTimeout(() => setCopiedLink(false), 1800);
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = window.setTimeout(() => setCopiedLink(false), 1800);
   };
 
   return (
@@ -171,7 +183,9 @@ export default function RecapTab({
               {copiedLink ? (
                 <>
                   <Check className="size-3.5" style={{ color: "var(--krum-success-fg)" }} />
-                  <span>OK</span>
+                  <span style={{ color: "var(--krum-success-fg)" }}>
+                    {t("copied_short")}
+                  </span>
                 </>
               ) : (
                 <>

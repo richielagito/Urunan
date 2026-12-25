@@ -36,4 +36,12 @@ describe("App Routing", () => {
     expect(window.location.pathname).toBe("/app");
     expect(window.location.hash).toBe("#share=abc123");
   });
+
+  it("redirects '/#S...' compact share hash straight to '/app#S...' workspace", () => {
+    window.history.replaceState(null, "", "/#S123ABC");
+    render(<App />);
+    expect(screen.getByTestId("workspace-page")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/app");
+    expect(window.location.hash).toBe("#S123ABC");
+  });
 });

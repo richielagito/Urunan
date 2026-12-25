@@ -1,11 +1,12 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import LandingPage from "@/pages/LandingPage";
 import WorkspacePage from "@/pages/WorkspacePage";
+import { isShareHash } from "@/lib/shareCodec";
 
 function RootRoute() {
   const location = useLocation();
 
-  if (location.hash && location.hash.startsWith("#share=")) {
+  if (isShareHash(location.hash)) {
     return <Navigate to={`/app${location.hash}`} replace />;
   }
 
