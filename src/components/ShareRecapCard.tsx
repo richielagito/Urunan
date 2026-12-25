@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Copy, Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { BillSession, SplitCalculation } from "@/types/bill";
 import { formatRupiah, formatShortDate } from "@/lib/format";
 import KrumLogo, { KrumWordmark } from "@/components/KrumLogo";
 import ParticipantBreakdownRow from "@/components/ParticipantBreakdownRow";
+import PaymentInfoCard from "@/components/PaymentInfoCard";
 
 interface ShareRecapCardProps {
   bill: BillSession;
@@ -15,7 +15,7 @@ interface ShareRecapCardProps {
   showWatermark?: boolean;
   isStaticExport?: boolean;
   actionSlot?: React.ReactNode;
-  onCopyPayment?: (text: string) => void;
+  onCopyPayment?: (text: string, isAccountNumber: boolean) => void;
 }
 
 export default function ShareRecapCard({
@@ -34,7 +34,6 @@ export default function ShareRecapCard({
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() =>
     defaultExpanded ? new Set(bill.participants.map((p) => p.id)) : new Set()
   );
-  const [copiedPay, setCopiedPay] = useState(false);
 
   const toggleExpand = (id: string) => {
     setExpandedIds((prev) => {
@@ -45,25 +44,13 @@ export default function ShareRecapCard({
     });
   };
 
-  const handleCopyPay = () => {
-    if (!split.payer) return;
-    const text = `${split.payer.name}${bill.paymentNote ? ` — ${bill.paymentNote}` : ""}`;
-    if (onCopyPayment) {
-      onCopyPayment(text);
-    } else if (navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(text);
-    }
-    setCopiedPay(true);
-    window.setTimeout(() => setCopiedPay(false), 1800);
-  };
-
   const dateLabel = formatShortDate(bill.updatedAt || bill.createdAt, lang);
 
   return (
     <div className="krum-card p-5" style={{ borderRadius: 24 }}>
       {showBrandHeader && (
         <div
-          className="flex items-center justify-between gap-2 pb-3 mb-3"
+          className="flex items-center justify-between gap-2 pb-3 mb-4"
           style={{ borderBottom: "1px solid var(--krum-border)" }}
         >
           <KrumLogo size={26} />
@@ -75,24 +62,20 @@ export default function ShareRecapCard({
         </div>
       )}
 
-      <div className="flex items-start justify-between gap-3 mb-4">
-        <div className="min-w-0">
-          <div
-            className="text-xs font-medium truncate"
-            style={{ color: "var(--krum-muted)" }}
-          >
-            {bill.billName.trim() || t("recap_title")}
-          </div>
-          <div className="krum-mono text-2xl font-bold tracking-tight mt-0.5">
-            {formatRupiah(split.totalReceiptCost)}
-          </div>
+      {/* Centered focal place name + grand total separated by dashed line */}
+      <div
+        className="text-center pb-4 mb-4"
+        style={{ borderBottom: "1px dashed var(--krum-border)" }}
+      >
+        <h2
+          className="text-lg font-extrabold tracking-tight leading-snug break-words"
+          style={{ color: "var(--krum-ink)" }}
+        >
+          {bill.billName.trim() || t("recap_title")}
+        </h2>
+        <div className="krum-mono text-3xl font-extrabold tracking-tight mt-1">
+          {formatRupiah(split.totalReceiptCost)}
         </div>
-        <span className="krum-badge krum-badge-balance shrink-0">
-          {t("recap_meta_counts", {
-            people: bill.participants.length,
-            items: bill.items.length,
-          })}
-        </span>
       </div>
 
       {/* Per-person bars + optional expandable breakdown */}
@@ -165,40 +148,12 @@ export default function ShareRecapCard({
       </div>
 
       {split.payer && (
-        <div
-          className="mt-3 p-3 rounded-2xl flex items-center justify-between gap-2 text-xs"
-          style={{ background: "var(--krum-surface-subtle)" }}
-        >
-          <div className="min-w-0">
-            <div style={{ color: "var(--krum-muted)" }}>
-              {t("transfer_to")}{" "}
-              <strong style={{ color: "var(--krum-ink)" }}>
-                {split.payer.emoji} {split.payer.name}
-              </strong>
-            </div>
-            <div
-              className="krum-mono font-bold mt-0.5 truncate"
-              style={{ color: "var(--krum-ink)" }}
-            >
-              {bill.paymentNote.trim() || "—"}
-            </div>
-          </div>
-          {!isStaticExport && bill.paymentNote.trim() && (
-            <button
-              type="button"
-              onClick={handleCopyPay}
-              className="krum-btn-secondary w-8 h-8 inline-flex items-center justify-center shrink-0"
-              aria-label={t("copy_payment_btn")}
-              title={t("copy_payment_btn")}
-            >
-              {copiedPay ? (
-                <Check className="size-3.5" style={{ color: "var(--krum-success-fg)" }} />
-              ) : (
-                <Copy className="size-3.5" />
-              )}
-            </button>
-          )}
-        </div>
+        <PaymentInfoCard
+          payer={split.payer}
+          paymentNote={bill.paymentNote}
+          isStaticExport={isStaticExport}
+          onCopyPayment={onCopyPayment}
+        />
       )}
 
       {actionSlot && <div className="mt-3">{actionSlot}</div>}
@@ -215,10 +170,9 @@ export default function ShareRecapCard({
           <KrumWordmark
             withMark
             markSize={15}
-            className="text-xs mx-0.5"
+            className="text-xs ml-0.5"
             style={{ color: "var(--krum-ink)" }}
           />
-          <span>· {t("share_watermark_suffix")}</span>
         </div>
       )}
     </div>

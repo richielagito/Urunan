@@ -14,7 +14,7 @@ interface RecapTabProps {
   onCopyWhatsApp: () => void;
   onCopyLink: () => void;
   onOpenQrDialog: () => void;
-  onCopyPayment: (text: string) => void;
+  onCopyPayment: (text: string, isAccountNumber?: boolean) => void;
   onToggleParticipantSettled: (participantId: string) => void;
 }
 

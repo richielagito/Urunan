@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import "@/lib/i18n";
@@ -33,7 +33,7 @@ describe("ReadOnlyShareView & ShareRecapCard static export", () => {
     window.history.replaceState(null, "", `/app${encodeShareHash(SHARED_BILL)}`);
   });
 
-  it("replaces Duplikat & Edit with a branded marketing promo card in read-only mode", () => {
+  it("renders concise promo card without read-only badge pill and exits cleanly", () => {
     render(
       <MemoryRouter initialEntries={["/app"]}>
         <WorkspacePage />
@@ -42,8 +42,14 @@ describe("ReadOnlyShareView & ShareRecapCard static export", () => {
 
     expect(screen.queryByText(/Duplikat & Edit/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Duplicate & Edit/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Link Share • Baca Saja/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Read-Only/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/2 teman · 1 menu/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/3 teman · 3 menu/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/split tanpa drama/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Dibuat dengan/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/Mau split bill nongkrong berikutnya/i)
+      screen.getByText(/Mau split bill bareng teman\?/i)
     ).toBeInTheDocument();
     expect(window.localStorage.getItem("krum_has_visited")).toBeNull();
 
@@ -51,12 +57,28 @@ describe("ReadOnlyShareView & ShareRecapCard static export", () => {
     fireEvent.click(cta);
 
     expect(window.location.hash).toBe("");
-    expect(
-      screen.queryByText(/Link Share • Baca Saja/i)
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Link Share • Baca Saja/i)).not.toBeInTheDocument();
   });
 
-  it("omits the copy payment button and renders branded watermark when isStaticExport is true", () => {
+  it("copies only the rekening digits when clicking Salin on ShareRecapCard", () => {
+    const onCopyPayment = vi.fn();
+    render(
+      <ShareRecapCard
+        bill={SHARED_BILL}
+        split={calculateSplit(SHARED_BILL)}
+        onCopyPayment={onCopyPayment}
+      />
+    );
+
+    expect(screen.queryByText(/teman · .* menu/i)).not.toBeInTheDocument();
+    const copyBtn = screen.getByRole("button", { name: /Salin nomor rekening/i });
+    fireEvent.click(copyBtn);
+
+    expect(onCopyPayment).toHaveBeenCalledTimes(1);
+    expect(onCopyPayment).toHaveBeenCalledWith("1234567890", true);
+  });
+
+  it("omits the copy payment button and renders trimmed watermark when isStaticExport is true", () => {
     render(
       <ShareRecapCard
         bill={SHARED_BILL}
@@ -68,9 +90,10 @@ describe("ReadOnlyShareView & ShareRecapCard static export", () => {
     );
 
     expect(
-      screen.queryByRole("button", { name: /Salin Info Transfer|Copy Payment Info/i })
+      screen.queryByRole("button", { name: /Salin nomor rekening|Salin Info Transfer|Copy account number|Copy Payment Info/i })
     ).not.toBeInTheDocument();
     expect(screen.getByText(/Dibuat dengan/i)).toBeInTheDocument();
-    expect(screen.getByText(/split tanpa drama/i)).toBeInTheDocument();
+    expect(screen.queryByText(/split tanpa drama/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/teman · .* menu/i)).not.toBeInTheDocument();
   });
 });

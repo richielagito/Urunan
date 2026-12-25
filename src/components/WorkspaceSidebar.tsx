@@ -191,8 +191,13 @@ export default function WorkspaceSidebar({
   }, [generateShareUrl, copyText, t]);
 
   const handleCopyPayment = useCallback(
-    (text: string) => {
-      copyText(text, t("copied_payment"));
+    (text: string, isAccountNumber = false) => {
+      copyText(
+        text,
+        isAccountNumber
+          ? t("copied_account_toast", { value: text })
+          : t("copied_payment")
+      );
     },
     [copyText, t]
   );

@@ -97,22 +97,20 @@ export default function WorkspacePage() {
             <LanguageToggle />
           </div>
 
-          <div className="flex items-center justify-between gap-2">
-            <span className="krum-badge krum-badge-balance">
-              {t("readonly_badge")}
-            </span>
-          </div>
-
           <ShareRecapCard
             bill={store.activeBill}
             split={store.split}
             expandable
             showWatermark
-            onCopyPayment={(text) => {
+            onCopyPayment={(text, isAccountNumber) => {
               if (navigator.clipboard?.writeText) {
                 void navigator.clipboard.writeText(text).catch(() => {});
               }
-              notify(t("copied_payment"));
+              notify(
+                isAccountNumber
+                  ? t("copied_account_toast", { value: text })
+                  : t("copied_payment")
+              );
             }}
           />
 
@@ -123,34 +121,29 @@ export default function WorkspacePage() {
             {t("expand_hint")}
           </p>
 
-          {/* Viral Marketing Promo Card */}
+          {/* Concise Promo Card */}
           <div
-            className="krum-card p-5 text-center flex flex-col items-center gap-3"
-            style={{ borderRadius: 24 }}
+            className="krum-card p-4 text-center flex flex-col items-center gap-2.5"
+            style={{ borderRadius: 20 }}
           >
-            <span className="krum-badge krum-badge-sultan">
-              {t("readonly_promo_badge")}
-            </span>
-
-            <KrumLogo size={26} />
-
             <h2
-              className="text-base font-extrabold tracking-tight leading-snug"
+              className="text-sm font-extrabold tracking-tight leading-snug"
               style={{ color: "var(--krum-ink)" }}
             >
               {t("readonly_promo_title")}
             </h2>
 
             <p
-              className="text-xs leading-relaxed max-w-sm"
+              className="text-xs inline-flex items-center justify-center gap-1 flex-wrap"
               style={{ color: "var(--krum-muted)" }}
             >
-              <span>{t("readonly_promo_desc_prefix")} </span>
+              <span>{t("readonly_promo_desc_prefix")}</span>
               <KrumWordmark
-                className="text-xs"
+                withMark
+                markSize={14}
+                className="text-xs ml-0.5"
                 style={{ color: "var(--krum-ink)" }}
               />
-              <span> {t("readonly_promo_desc_suffix")}</span>
             </p>
 
             <button

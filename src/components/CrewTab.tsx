@@ -12,6 +12,11 @@ import {
   CUSTOM_BADGE_PRESETS,
   EMOJI_PRESETS,
 } from "@/lib/format";
+import {
+  QUICK_BANK_CHIPS,
+  applyBankPrefix,
+  detectPaymentProvider,
+} from "@/lib/paymentInfo";
 import ParticipantRow from "@/components/ParticipantRow";
 import FriendGroupPresets from "@/components/FriendGroupPresets";
 
@@ -128,6 +133,37 @@ export default function CrewTab({
             className="krum-input krum-mono py-2 text-xs"
           />
         </label>
+
+        {(() => {
+          const activeProvider = detectPaymentProvider(bill.paymentNote)?.key ?? null;
+          return (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("payment_note_label")}>
+              {QUICK_BANK_CHIPS.map((chip) => {
+                const isActive = activeProvider === chip.key;
+                return (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => onSetPaymentNote(applyBankPrefix(bill.paymentNote, chip.label))}
+                    className="krum-chip text-[11px] font-semibold px-2.5 py-1 cursor-pointer transition-colors"
+                    style={
+                      isActive
+                        ? {
+                            background: "var(--krum-accent-soft)",
+                            borderColor: "var(--krum-accent)",
+                            color: "var(--krum-accent-strong)",
+                          }
+                        : undefined
+                    }
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Add Friend Form */}
