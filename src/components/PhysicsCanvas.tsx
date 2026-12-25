@@ -10,6 +10,7 @@ import {
   Info,
   Sparkles,
   Users,
+  Check,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { BillSession, SplitCalculation } from "@/types/bill";
@@ -1066,41 +1067,51 @@ export default function PhysicsCanvas({
       {/* Top Floating Bar */}
       <div className="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
         <div className="flex flex-wrap items-center gap-2 pointer-events-auto">
-          <div
-            className="krum-card px-3 py-1.5 flex items-center gap-2 text-xs"
-            style={{ borderRadius: 9999 }}
-          >
-            <span
-              className="px-2 py-0.5 rounded-full font-semibold whitespace-nowrap"
+          {split.isSplitComplete ? (
+            <div
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap"
               style={{
-                background: split.isSplitComplete
-                  ? "var(--krum-success-bg)"
-                  : "var(--krum-warn-bg)",
-                color: split.isSplitComplete
-                  ? "var(--krum-success-fg)"
-                  : "var(--krum-warn-fg)",
+                background: "var(--krum-success-bg)",
+                color: "var(--krum-success-fg)",
+                border:
+                  "1px solid color-mix(in srgb, var(--krum-success-fg) 18%, transparent)",
+                boxShadow: "var(--krum-shadow)",
               }}
             >
-              {split.isSplitComplete
-                ? `✓ ${t("split_status_complete")}`
-                : t("split_status_partial", { count: split.unassignedItemCount })}
-            </span>
-            {split.unassignedItemCount > 0 && bill.participants.length > 0 && (
-              <button
-                type="button"
-                onClick={onSplitUnassignedItems}
-                className="krum-chip inline-flex items-center gap-1"
+              <Check className="size-3.5 shrink-0" />
+              <span>{t("split_status_complete")}</span>
+            </div>
+          ) : (
+            <div
+              className="krum-card inline-flex items-center gap-1.5 p-1 text-xs"
+              style={{ borderRadius: 9999 }}
+            >
+              <span
+                className="px-2.5 py-1 rounded-full font-semibold whitespace-nowrap"
                 style={{
-                  borderColor: "var(--krum-accent)",
-                  color: "var(--krum-accent)",
-                  background: "var(--krum-accent-soft)",
+                  background: "var(--krum-warn-bg)",
+                  color: "var(--krum-warn-fg)",
                 }}
               >
-                <Users className="size-3" />
-                <span>{t("split_unassigned_btn")}</span>
-              </button>
-            )}
-          </div>
+                {t("split_status_partial", { count: split.unassignedItemCount })}
+              </span>
+              {split.unassignedItemCount > 0 && bill.participants.length > 0 && (
+                <button
+                  type="button"
+                  onClick={onSplitUnassignedItems}
+                  className="krum-chip inline-flex items-center gap-1 px-2.5 py-1 rounded-full"
+                  style={{
+                    borderColor: "var(--krum-accent)",
+                    color: "var(--krum-accent)",
+                    background: "var(--krum-accent-soft)",
+                  }}
+                >
+                  <Users className="size-3" />
+                  <span>{t("split_unassigned_btn")}</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5 pointer-events-auto">

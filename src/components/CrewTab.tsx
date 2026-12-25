@@ -1,22 +1,42 @@
 import React, { useState } from "react";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { BillSession, SplitCalculation } from "@/types/bill";
-import { CERAMIC_COLORS, EMOJI_PRESETS } from "@/lib/format";
+import type {
+  BillSession,
+  CustomBadgeKey,
+  FriendGroupPreset,
+  SplitCalculation,
+} from "@/types/bill";
+import {
+  CERAMIC_COLORS,
+  CUSTOM_BADGE_PRESETS,
+  EMOJI_PRESETS,
+} from "@/lib/format";
 import ParticipantRow from "@/components/ParticipantRow";
+import FriendGroupPresets from "@/components/FriendGroupPresets";
 
 interface CrewTabProps {
   bill: BillSession;
   split: SplitCalculation;
+  friendPresets: FriendGroupPreset[];
   isExpandedLayout?: boolean;
-  onAddParticipant: (name: string, emoji: string, color: string) => void;
+  onAddParticipant: (
+    name: string,
+    emoji: string,
+    color: string,
+    customBadgeKey?: CustomBadgeKey
+  ) => void;
   onUpdateParticipant: (
     id: string,
     name: string,
     emoji: string,
-    color: string
+    color: string,
+    customBadgeKey?: CustomBadgeKey
   ) => void;
   onDeleteParticipant: (id: string) => void;
+  onSavePreset: (name: string) => void;
+  onApplyPreset: (presetId: string) => void;
+  onDeletePreset: (presetId: string) => void;
   onSetPayerId: (id: string | null) => void;
   onSetPaymentNote: (note: string) => void;
 }
@@ -24,10 +44,14 @@ interface CrewTabProps {
 export default function CrewTab({
   bill,
   split,
+  friendPresets,
   isExpandedLayout = false,
   onAddParticipant,
   onUpdateParticipant,
   onDeleteParticipant,
+  onSavePreset,
+  onApplyPreset,
+  onDeletePreset,
   onSetPayerId,
   onSetPaymentNote,
 }: CrewTabProps) {
@@ -37,12 +61,14 @@ export default function CrewTab({
   const [color, setColor] = useState<string>(
     CERAMIC_COLORS[bill.participants.length % CERAMIC_COLORS.length]
   );
+  const [customTitle, setCustomTitle] = useState<CustomBadgeKey | "">("");
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    onAddParticipant(name, emoji, color);
+    onAddParticipant(name, emoji, color, customTitle || undefined);
     setName("");
+    setCustomTitle("");
     const nextIdx = (bill.participants.length + 1) % CERAMIC_COLORS.length;
     setColor(CERAMIC_COLORS[nextIdx]);
     setEmoji(EMOJI_PRESETS[(bill.participants.length + 4) % EMOJI_PRESETS.length]);
@@ -50,6 +76,15 @@ export default function CrewTab({
 
   const formsBlock = (
     <div className="flex flex-col gap-3">
+      {/* Squad Presets */}
+      <FriendGroupPresets
+        presets={friendPresets}
+        hasCurrentCrew={bill.participants.length > 0}
+        onSavePreset={onSavePreset}
+        onApplyPreset={onApplyPreset}
+        onDeletePreset={onDeletePreset}
+      />
+
       {/* Who Paid / Yang Nalangin */}
       <div
         className="p-3.5 flex flex-col gap-2.5"
@@ -125,12 +160,31 @@ export default function CrewTab({
           </button>
         </div>
 
+        <label className="flex flex-col gap-1">
+          <span className="text-xs font-medium" style={{ color: "var(--krum-muted)" }}>
+            {t("choose_title")}
+          </span>
+          <select
+            className="krum-input py-1.5 text-xs font-medium"
+            aria-label={t("choose_title")}
+            value={customTitle}
+            onChange={(e) => setCustomTitle(e.target.value as CustomBadgeKey | "")}
+          >
+            <option value="">{t("title_auto")}</option>
+            {CUSTOM_BADGE_PRESETS.map((preset) => (
+              <option key={preset.key} value={preset.key}>
+                {preset.icon} {t(preset.labelKey)}
+              </option>
+            ))}
+          </select>
+        </label>
+
         <div className="flex flex-col gap-1.5">
           <span className="text-xs font-medium" style={{ color: "var(--krum-muted)" }}>
             {t("choose_emoji")}
           </span>
-          <div className="flex flex-wrap gap-1">
-            {EMOJI_PRESETS.slice(0, 14).map((em) => (
+          <div className="max-h-[116px] overflow-y-auto krum-scroll pr-1 flex flex-wrap gap-1">
+            {EMOJI_PRESETS.map((em) => (
               <button
                 key={em}
                 type="button"
@@ -203,7 +257,9 @@ export default function CrewTab({
               total={split.individualTotals[p.id] ?? 0}
               badge={split.badges[p.id]}
               isPayer={split.payer?.id === p.id}
-              onUpdate={(n, em, col) => onUpdateParticipant(p.id, n, em, col)}
+              onUpdate={(n, em, col, badgeKey) =>
+                onUpdateParticipant(p.id, n, em, col, badgeKey)
+              }
               onDelete={() => onDeleteParticipant(p.id)}
             />
           ))}

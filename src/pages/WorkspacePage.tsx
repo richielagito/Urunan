@@ -237,6 +237,7 @@ export default function WorkspacePage() {
         <WorkspaceSidebar
           activeBill={store.activeBill}
           split={store.split}
+          friendPresets={store.friendPresets}
           activeTab={activeTab}
           isExpandedLayout={layoutMode === "manage"}
           canDeleteBill={store.bills.length > 1}
@@ -266,6 +267,34 @@ export default function WorkspacePage() {
           onAddParticipant={store.addParticipant}
           onUpdateParticipant={store.updateParticipant}
           onDeleteParticipant={store.deleteParticipant}
+          onSavePreset={(name) => {
+            const saved = store.saveCurrentCrewAsPreset(name);
+            if (saved) notify(t("presets_saved_toast", { name: saved.name }));
+          }}
+          onApplyPreset={(presetId) => {
+            const result = store.applyFriendPreset(presetId);
+            if (!result) return;
+            if (result.mode === "replaced") {
+              notify(
+                t("presets_applied_replace_toast", {
+                  name: result.presetName,
+                  count: result.count,
+                })
+              );
+            } else if (result.count > 0) {
+              notify(
+                t("presets_applied_merge_toast", {
+                  name: result.presetName,
+                  count: result.count,
+                })
+              );
+            } else {
+              notify(
+                t("presets_already_present_toast", { name: result.presetName })
+              );
+            }
+          }}
+          onDeletePreset={store.deleteFriendPreset}
           onSetPayerId={store.setPayerId}
           onSetPaymentNote={store.setPaymentNote}
           onToggleParticipantSettled={store.toggleParticipantSettled}

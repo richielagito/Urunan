@@ -1,5 +1,12 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import type { BillSession, Participant, ReceiptItem, Tether } from "@/types/bill";
+import type {
+  BillSession,
+  CustomBadgeKey,
+  FriendGroupPreset,
+  Participant,
+  ReceiptItem,
+  Tether,
+} from "@/types/bill";
 import { CERAMIC_COLORS } from "@/lib/format";
 import { calculateSplit } from "@/lib/splitMath";
 import { buildShareUrl, decodeShareHash } from "@/lib/shareCodec";
@@ -7,6 +14,7 @@ import { buildShareUrl, decodeShareHash } from "@/lib/shareCodec";
 const BILLS_STORAGE_KEY = "krum_bills_v1";
 const ACTIVE_BILL_STORAGE_KEY = "krum_active_bill_v1";
 const API_KEY_STORAGE_KEY = "krum_gemini_api_key";
+const SQUADS_STORAGE_KEY = "krum_squads_v1";
 
 const LEGACY_SESSION_KEY = "urunan_session_state";
 const LEGACY_API_KEY = "urunan_gemini_api_key";
@@ -133,12 +141,34 @@ function migrateLegacySession(): BillSession | null {
   }
 }
 
+function loadFriendPresets(): FriendGroupPreset[] {
+  try {
+    const raw = window.localStorage.getItem(SQUADS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is FriendGroupPreset =>
+        Boolean(
+          item &&
+            typeof item === "object" &&
+            typeof (item as FriendGroupPreset).id === "string" &&
+            typeof (item as FriendGroupPreset).name === "string" &&
+            Array.isArray((item as FriendGroupPreset).members)
+        )
+    );
+  } catch {
+    return [];
+  }
+}
+
 function loadInitialStoreState(): {
   bills: BillSession[];
   activeBillId: string;
   sharedBill: BillSession | null;
   isReadOnly: boolean;
   geminiApiKey: string;
+  friendPresets: FriendGroupPreset[];
 } {
   if (typeof window === "undefined") {
     const starter = createStarterBill();
@@ -148,6 +178,7 @@ function loadInitialStoreState(): {
       sharedBill: null,
       isReadOnly: false,
       geminiApiKey: "",
+      friendPresets: [],
     };
   }
 
@@ -200,6 +231,7 @@ function loadInitialStoreState(): {
     sharedBill: decoded,
     isReadOnly: decoded !== null,
     geminiApiKey,
+    friendPresets: loadFriendPresets(),
   };
 }
 
@@ -222,15 +254,28 @@ export function useKrumStore() {
   const [geminiApiKey, setGeminiApiKeyState] = useState<string>(
     () => initialRef.current!.geminiApiKey
   );
+  const [friendPresets, setFriendPresets] = useState<FriendGroupPreset[]>(
+    () => initialRef.current!.friendPresets
+  );
   const [undoCount, setUndoCount] = useState<number>(0);
 
   const undoStackRef = useRef<BillSession[]>([]);
   const billsRef = useRef<BillSession[]>(bills);
   const activeBillIdRef = useRef<string>(activeBillId);
+  const friendPresetsRef = useRef<FriendGroupPreset[]>(friendPresets);
   useEffect(() => {
     billsRef.current = bills;
     activeBillIdRef.current = activeBillId;
   }, [bills, activeBillId]);
+
+  useEffect(() => {
+    friendPresetsRef.current = friendPresets;
+    try {
+      window.localStorage.setItem(SQUADS_STORAGE_KEY, JSON.stringify(friendPresets));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [friendPresets]);
 
   // Persist local bills whenever they change
   useEffect(() => {
@@ -424,7 +469,12 @@ export function useKrumStore() {
   );
 
   const addParticipant = useCallback(
-    (name: string, emoji: string, color: string) => {
+    (
+      name: string,
+      emoji: string,
+      color: string,
+      customBadgeKey?: CustomBadgeKey
+    ) => {
       mutateActiveBill((b) => {
         const newParticipant: Participant = {
           id: makeId("p"),
@@ -432,6 +482,9 @@ export function useKrumStore() {
           emoji: emoji || "🦊",
           color: color || CERAMIC_COLORS[b.participants.length % CERAMIC_COLORS.length],
         };
+        if (customBadgeKey) {
+          newParticipant.customBadgeKey = customBadgeKey;
+        }
         return {
           ...b,
           participants: [...b.participants, newParticipant],
@@ -443,13 +496,29 @@ export function useKrumStore() {
   );
 
   const updateParticipant = useCallback(
-    (id: string, name: string, emoji: string, color: string) => {
+    (
+      id: string,
+      name: string,
+      emoji: string,
+      color: string,
+      customBadgeKey?: CustomBadgeKey
+    ) => {
       mutateActiveBill(
         (b) => ({
           ...b,
-          participants: b.participants.map((p) =>
-            p.id === id ? { ...p, name: name.trim() || p.name, emoji, color } : p
-          ),
+          participants: b.participants.map((p) => {
+            if (p.id !== id) return p;
+            const next: Participant = {
+              id: p.id,
+              name: name.trim() || p.name,
+              emoji,
+              color,
+            };
+            if (customBadgeKey) {
+              next.customBadgeKey = customBadgeKey;
+            }
+            return next;
+          }),
         }),
         true
       );
@@ -740,6 +809,149 @@ export function useKrumStore() {
     );
   }, [mutateActiveBill]);
 
+  const saveCurrentCrewAsPreset = useCallback(
+    (presetName: string): FriendGroupPreset | null => {
+      if (isReadOnly) return null;
+      const trimmedName = presetName.trim();
+      const targetBill =
+        billsRef.current.find((b) => b.id === activeBillIdRef.current) ??
+        billsRef.current[0];
+      if (!trimmedName || !targetBill || targetBill.participants.length === 0) {
+        return null;
+      }
+
+      const payerIdx = targetBill.participants.findIndex(
+        (p) => p.id === targetBill.payerId
+      );
+      const members = targetBill.participants.map((p) =>
+        p.customBadgeKey
+          ? {
+              name: p.name,
+              emoji: p.emoji,
+              color: p.color,
+              customBadgeKey: p.customBadgeKey,
+            }
+          : { name: p.name, emoji: p.emoji, color: p.color }
+      );
+      const existingIdx = friendPresetsRef.current.findIndex(
+        (preset) => preset.name.toLowerCase() === trimmedName.toLowerCase()
+      );
+      const nextPreset: FriendGroupPreset = {
+        id:
+          existingIdx >= 0
+            ? friendPresetsRef.current[existingIdx].id
+            : makeId("squad"),
+        name: trimmedName,
+        members,
+        defaultPayerIndex: payerIdx >= 0 ? payerIdx : 0,
+        defaultPaymentNote: targetBill.paymentNote.trim() || undefined,
+      };
+
+      const nextList =
+        existingIdx >= 0
+          ? friendPresetsRef.current.map((preset, idx) =>
+              idx === existingIdx ? nextPreset : preset
+            )
+          : [nextPreset, ...friendPresetsRef.current];
+
+      friendPresetsRef.current = nextList;
+      setFriendPresets(nextList);
+      return nextPreset;
+    },
+    [isReadOnly]
+  );
+
+  const applyFriendPreset = useCallback(
+    (
+      presetId: string
+    ): { mode: "replaced" | "merged"; count: number; presetName: string } | null => {
+      if (isReadOnly) return null;
+      const preset = friendPresetsRef.current.find((p) => p.id === presetId);
+      if (!preset) return null;
+
+      let outcome: { mode: "replaced" | "merged"; count: number; presetName: string } = {
+        mode: "replaced",
+        count: 0,
+        presetName: preset.name,
+      };
+
+      mutateActiveBill((b) => {
+        const hasTethers = b.tethers.some((th) => th.participantIds.length > 0);
+        if (!hasTethers) {
+          const nextParticipants: Participant[] = preset.members.map((m) => {
+            const p: Participant = {
+              id: makeId("p"),
+              name: m.name,
+              emoji: m.emoji,
+              color: m.color,
+            };
+            if (m.customBadgeKey) p.customBadgeKey = m.customBadgeKey;
+            return p;
+          });
+          const payerIdx = preset.defaultPayerIndex ?? 0;
+          const nextPayerId =
+            nextParticipants[payerIdx]?.id ?? nextParticipants[0]?.id ?? null;
+          outcome = {
+            mode: "replaced",
+            count: nextParticipants.length,
+            presetName: preset.name,
+          };
+          return {
+            ...b,
+            participants: nextParticipants,
+            payerId: nextPayerId,
+            paymentNote: b.paymentNote.trim()
+              ? b.paymentNote
+              : preset.defaultPaymentNote ?? "",
+            settledParticipantIds: [],
+          };
+        }
+
+        const existingNames = new Set(
+          b.participants.map((p) => p.name.trim().toLowerCase())
+        );
+        const added: Participant[] = [];
+        for (const m of preset.members) {
+          const key = m.name.trim().toLowerCase();
+          if (existingNames.has(key)) continue;
+          existingNames.add(key);
+          const p: Participant = {
+            id: makeId("p"),
+            name: m.name,
+            emoji: m.emoji,
+            color: m.color,
+          };
+          if (m.customBadgeKey) p.customBadgeKey = m.customBadgeKey;
+          added.push(p);
+        }
+        outcome = {
+          mode: "merged",
+          count: added.length,
+          presetName: preset.name,
+        };
+        if (added.length === 0) return b;
+        return {
+          ...b,
+          participants: [...b.participants, ...added],
+          payerId: b.payerId ?? added[0]?.id ?? null,
+        };
+      }, true);
+
+      return outcome;
+    },
+    [isReadOnly, mutateActiveBill]
+  );
+
+  const deleteFriendPreset = useCallback(
+    (presetId: string) => {
+      if (isReadOnly) return;
+      const nextList = friendPresetsRef.current.filter((p) => p.id !== presetId);
+      friendPresetsRef.current = nextList;
+      setFriendPresets(nextList);
+    },
+    [isReadOnly]
+  );
+
   const generateShareUrl = useCallback(
     () => buildShareUrl(activeBill),
     [activeBill]
@@ -753,6 +965,7 @@ export function useKrumStore() {
     isReadOnly,
     isInitialized: true,
     geminiApiKey,
+    friendPresets,
     canUndo: undoCount > 0 && !isReadOnly,
     setGeminiApiKey,
     undo,
@@ -770,6 +983,9 @@ export function useKrumStore() {
     addParticipant,
     updateParticipant,
     deleteParticipant,
+    saveCurrentCrewAsPreset,
+    applyFriendPreset,
+    deleteFriendPreset,
     addItem,
     updateItem,
     deleteItem,

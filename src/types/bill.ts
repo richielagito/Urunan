@@ -1,8 +1,48 @@
+export type AutoBadgeKey =
+  | "sultan"
+  | "hemat"
+  | "beban"
+  | "donatur"
+  | "kafein"
+  | "maruk"
+  | "sosialita"
+  | "solo"
+  | "nyemil"
+  | "balance";
+
+export type CustomBadgeKey =
+  | "ultah"
+  | "sopir"
+  | "fotografer"
+  | "gajian"
+  | "tanggaltua"
+  | "pedas"
+  | "boba"
+  | "mainchar";
+
+export type BadgeKey = AutoBadgeKey | CustomBadgeKey;
+
 export interface Participant {
   id: string;
   name: string;
   emoji: string;
   color: string;
+  customBadgeKey?: CustomBadgeKey;
+}
+
+export interface FriendPresetMember {
+  name: string;
+  emoji: string;
+  color: string;
+  customBadgeKey?: CustomBadgeKey;
+}
+
+export interface FriendGroupPreset {
+  id: string;
+  name: string;
+  members: FriendPresetMember[];
+  defaultPayerIndex?: number;
+  defaultPaymentNote?: string;
 }
 
 export interface ReceiptItem {
@@ -35,7 +75,7 @@ export interface BillSession {
 }
 
 export interface GamifiedBadge {
-  key: "sultan" | "hemat" | "beban" | "balance";
+  key: BadgeKey;
   icon: string;
   labelKey: string;
 }

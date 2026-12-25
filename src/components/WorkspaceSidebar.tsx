@@ -1,7 +1,12 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Receipt, Users, Share2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { BillSession, SplitCalculation } from "@/types/bill";
+import type {
+  BillSession,
+  CustomBadgeKey,
+  FriendGroupPreset,
+  SplitCalculation,
+} from "@/types/bill";
 import type { ParsedItem } from "@/lib/gemini";
 import { buildWhatsAppSummary } from "@/lib/format";
 import { toJpeg } from "@/lib/html-to-image";
@@ -16,6 +21,7 @@ export type SidebarTab = "items" | "crew" | "recap";
 interface WorkspaceSidebarProps {
   activeBill: BillSession;
   split: SplitCalculation;
+  friendPresets: FriendGroupPreset[];
   activeTab: SidebarTab;
   isExpandedLayout: boolean;
   canDeleteBill: boolean;
@@ -39,14 +45,23 @@ interface WorkspaceSidebarProps {
   onSetServiceCharge: (value: number) => void;
   onSetDiscount: (value: number) => void;
   onSetOtherFees: (value: number) => void;
-  onAddParticipant: (name: string, emoji: string, color: string) => void;
+  onAddParticipant: (
+    name: string,
+    emoji: string,
+    color: string,
+    customBadgeKey?: CustomBadgeKey
+  ) => void;
   onUpdateParticipant: (
     id: string,
     name: string,
     emoji: string,
-    color: string
+    color: string,
+    customBadgeKey?: CustomBadgeKey
   ) => void;
   onDeleteParticipant: (id: string) => void;
+  onSavePreset: (name: string) => void;
+  onApplyPreset: (presetId: string) => void;
+  onDeletePreset: (presetId: string) => void;
   onSetPayerId: (id: string | null) => void;
   onSetPaymentNote: (note: string) => void;
   onToggleParticipantSettled: (participantId: string) => void;
@@ -59,6 +74,7 @@ const TAB_KEYS: SidebarTab[] = ["items", "crew", "recap"];
 export default function WorkspaceSidebar({
   activeBill,
   split,
+  friendPresets,
   activeTab,
   isExpandedLayout,
   canDeleteBill,
@@ -85,6 +101,9 @@ export default function WorkspaceSidebar({
   onAddParticipant,
   onUpdateParticipant,
   onDeleteParticipant,
+  onSavePreset,
+  onApplyPreset,
+  onDeletePreset,
   onSetPayerId,
   onSetPaymentNote,
   onToggleParticipantSettled,
@@ -334,10 +353,14 @@ export default function WorkspaceSidebar({
           <CrewTab
             bill={activeBill}
             split={split}
+            friendPresets={friendPresets}
             isExpandedLayout={isExpandedLayout}
             onAddParticipant={onAddParticipant}
             onUpdateParticipant={onUpdateParticipant}
             onDeleteParticipant={onDeleteParticipant}
+            onSavePreset={onSavePreset}
+            onApplyPreset={onApplyPreset}
+            onDeletePreset={onDeletePreset}
             onSetPayerId={onSetPayerId}
             onSetPaymentNote={onSetPaymentNote}
           />

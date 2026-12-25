@@ -1,24 +1,28 @@
 import { useState } from "react";
 import { Pencil, Trash2, Check, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { GamifiedBadge, Participant } from "@/types/bill";
-import { CERAMIC_COLORS, EMOJI_PRESETS, formatRupiah } from "@/lib/format";
+import type { CustomBadgeKey, GamifiedBadge, Participant } from "@/types/bill";
+import {
+  CERAMIC_COLORS,
+  CUSTOM_BADGE_PRESETS,
+  EMOJI_PRESETS,
+  formatRupiah,
+  getBadgeClassName,
+} from "@/lib/format";
 
 interface ParticipantRowProps {
   participant: Participant;
   total: number;
   badge: GamifiedBadge | null;
   isPayer: boolean;
-  onUpdate: (name: string, emoji: string, color: string) => void;
+  onUpdate: (
+    name: string,
+    emoji: string,
+    color: string,
+    customBadgeKey?: CustomBadgeKey
+  ) => void;
   onDelete: () => void;
 }
-
-const BADGE_CLASS: Record<string, string> = {
-  sultan: "krum-badge-sultan",
-  hemat: "krum-badge-hemat",
-  beban: "krum-badge-beban",
-  balance: "krum-badge-balance",
-};
 
 export default function ParticipantRow({
   participant,
@@ -33,22 +37,26 @@ export default function ParticipantRow({
   const [editName, setEditName] = useState(participant.name);
   const [editEmoji, setEditEmoji] = useState(participant.emoji);
   const [editColor, setEditColor] = useState(participant.color);
+  const [editTitle, setEditTitle] = useState<CustomBadgeKey | "">(
+    participant.customBadgeKey ?? ""
+  );
 
   const handleStartEdit = () => {
     setEditName(participant.name);
     setEditEmoji(participant.emoji);
     setEditColor(participant.color);
+    setEditTitle(participant.customBadgeKey ?? "");
     setIsEditing(true);
   };
 
   const handleSave = () => {
-    onUpdate(editName, editEmoji, editColor);
+    onUpdate(editName, editEmoji, editColor, editTitle || undefined);
     setIsEditing(false);
   };
 
   if (isEditing) {
     return (
-      <div className="krum-item-card flex flex-col gap-2">
+      <div className="krum-item-card flex flex-col gap-2.5">
         <div className="flex items-center gap-2">
           <input
             type="text"
@@ -74,12 +82,33 @@ export default function ParticipantRow({
             <X className="size-4" />
           </button>
         </div>
-        <div className="flex flex-wrap gap-1">
-          {EMOJI_PRESETS.slice(0, 12).map((em) => (
+
+        <label className="flex flex-col gap-1">
+          <span className="text-xs font-medium" style={{ color: "var(--krum-muted)" }}>
+            {t("choose_title")}
+          </span>
+          <select
+            className="krum-input py-1.5 text-xs font-medium"
+            aria-label={t("choose_title")}
+            value={editTitle}
+            onChange={(e) => setEditTitle(e.target.value as CustomBadgeKey | "")}
+          >
+            <option value="">{t("title_auto")}</option>
+            {CUSTOM_BADGE_PRESETS.map((preset) => (
+              <option key={preset.key} value={preset.key}>
+                {preset.icon} {t(preset.labelKey)}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className="max-h-[116px] overflow-y-auto krum-scroll pr-1 flex flex-wrap gap-1">
+          {EMOJI_PRESETS.map((em) => (
             <button
               key={em}
               type="button"
               onClick={() => setEditEmoji(em)}
+              aria-pressed={editEmoji === em}
               className="w-7 h-7 rounded-full text-xs inline-flex items-center justify-center cursor-pointer border"
               style={{
                 background:
@@ -94,6 +123,7 @@ export default function ParticipantRow({
             </button>
           ))}
         </div>
+
         <div className="flex flex-wrap gap-1.5">
           {CERAMIC_COLORS.map((col) => (
             <button
@@ -101,10 +131,13 @@ export default function ParticipantRow({
               type="button"
               onClick={() => setEditColor(col)}
               aria-label={`Color ${col}`}
+              aria-pressed={editColor === col}
               className="w-5 h-5 rounded-full cursor-pointer border-2"
               style={{
                 backgroundColor: col,
                 borderColor: editColor === col ? "var(--krum-ink)" : "transparent",
+                outline: editColor === col ? "2px solid #FFFFFF" : "none",
+                outlineOffset: "-3px",
               }}
             />
           ))}
@@ -141,7 +174,7 @@ export default function ParticipantRow({
             )}
           </div>
           {badge && (
-            <span className={`krum-badge ${BADGE_CLASS[badge.key]}`}>
+            <span className={`krum-badge ${getBadgeClassName(badge.key)}`}>
               {badge.icon} {t(badge.labelKey)}
             </span>
           )}

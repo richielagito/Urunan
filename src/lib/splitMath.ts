@@ -1,3 +1,4 @@
+import { CUSTOM_BADGE_PRESETS } from "@/lib/format";
 import type {
   BillSession,
   GamifiedBadge,
@@ -6,6 +7,13 @@ import type {
   SettlementTransfer,
   SplitCalculation,
 } from "@/types/bill";
+
+const DRINK_PATTERN =
+  /kopi|coffee|latte|espresso|americano|boba|matcha|teh|tea|jus|juice|soda|minum|drink|beer|wine|\bes\b/i;
+
+const CUSTOM_BADGE_BY_KEY = new Map(
+  CUSTOM_BADGE_PRESETS.map((preset) => [preset.key, preset])
+);
 
 /**
  * Reconciles raw float amounts to integer Rupiah values using the
@@ -59,6 +67,10 @@ export function calculateSplit(bill: BillSession): SplitCalculation {
   const individualItemSubtotals: Record<string, number> = {};
   const rawTotals: Record<string, number> = {};
   const participantExtras: Record<string, ParticipantExtraCharges> = {};
+  const statsByParticipant = new Map<
+    string,
+    { itemCount: number; sharedCount: number; soloCount: number; drinkCount: number }
+  >();
   const validParticipantIds = new Set(bill.participants.map((p) => p.id));
   const tetherByItemId = new Map(bill.tethers.map((t) => [t.itemId, t]));
   const settledSet = new Set(bill.settledParticipantIds ?? []);
@@ -72,6 +84,12 @@ export function calculateSplit(bill: BillSession): SplitCalculation {
       otherFees: 0,
       discount: 0,
     };
+    statsByParticipant.set(p.id, {
+      itemCount: 0,
+      sharedCount: 0,
+      soloCount: 0,
+      drinkCount: 0,
+    });
   }
 
   let itemSubtotal = 0;
@@ -96,8 +114,17 @@ export function calculateSplit(bill: BillSession): SplitCalculation {
 
     assignedSubtotal += lineTotal;
     const share = lineTotal / validAssignees.length;
+    const isDrink = DRINK_PATTERN.test(item.name);
+    const isShared = validAssignees.length > 1;
     for (const pid of validAssignees) {
       individualItemSubtotals[pid] += share;
+      const stats = statsByParticipant.get(pid);
+      if (stats) {
+        stats.itemCount += 1;
+        if (isShared) stats.sharedCount += 1;
+        else stats.soloCount += 1;
+        if (isDrink) stats.drinkCount += 1;
+      }
     }
   }
 
@@ -158,7 +185,13 @@ export function calculateSplit(bill: BillSession): SplitCalculation {
 
   const isSplitComplete = bill.items.length > 0 && unassignedItemCount === 0;
 
-  // Gamified spending badges
+  // Resolve payer before badges so middle-spender payer can earn Bos Talangan
+  const payer =
+    bill.participants.find((p) => p.id === bill.payerId) ??
+    bill.participants[0] ??
+    null;
+
+  // Gamified spending & hangout badges
   const badges: Record<string, GamifiedBadge | null> = {};
   const activeTotals = bill.participants
     .map((p) => individualTotals[p.id] ?? 0)
@@ -168,23 +201,48 @@ export function calculateSplit(bill: BillSession): SplitCalculation {
   const hasSpread = activeTotals.length > 1 && maxVal !== minVal;
 
   for (const p of bill.participants) {
+    const customPreset = p.customBadgeKey
+      ? CUSTOM_BADGE_BY_KEY.get(p.customBadgeKey)
+      : undefined;
+    if (customPreset) {
+      badges[p.id] = customPreset;
+      continue;
+    }
+
     const total = individualTotals[p.id] ?? 0;
+    const stats = statsByParticipant.get(p.id) ?? {
+      itemCount: 0,
+      sharedCount: 0,
+      soloCount: 0,
+      drinkCount: 0,
+    };
+
     if (total <= 0) {
       badges[p.id] = { key: "beban", icon: "💤", labelKey: "badge_beban" };
     } else if (hasSpread && total === maxVal) {
       badges[p.id] = { key: "sultan", icon: "👑", labelKey: "badge_sultan" };
     } else if (hasSpread && total === minVal) {
       badges[p.id] = { key: "hemat", icon: "🪙", labelKey: "badge_hemat" };
+    } else if (hasSpread) {
+      if (payer?.id === p.id) {
+        badges[p.id] = { key: "donatur", icon: "💳", labelKey: "badge_donatur" };
+      } else if (stats.drinkCount > 0 && stats.drinkCount >= stats.itemCount / 2) {
+        badges[p.id] = { key: "kafein", icon: "☕", labelKey: "badge_kafein" };
+      } else if (stats.itemCount >= 3) {
+        badges[p.id] = { key: "maruk", icon: "🍽️", labelKey: "badge_maruk" };
+      } else if (stats.sharedCount >= 2 && stats.soloCount === 0) {
+        badges[p.id] = { key: "sosialita", icon: "🤝", labelKey: "badge_sosialita" };
+      } else if (stats.soloCount >= 1 && stats.sharedCount === 0) {
+        badges[p.id] = { key: "solo", icon: "🎯", labelKey: "badge_solo" };
+      } else if (stats.itemCount === 1) {
+        badges[p.id] = { key: "nyemil", icon: "🥟", labelKey: "badge_nyemil" };
+      } else {
+        badges[p.id] = { key: "balance", icon: "⚖️", labelKey: "badge_balance" };
+      }
     } else {
       badges[p.id] = { key: "balance", icon: "⚖️", labelKey: "badge_balance" };
     }
   }
-
-  // Settlement transfers to who paid (Yang Nalangin)
-  const payer =
-    bill.participants.find((p) => p.id === bill.payerId) ??
-    bill.participants[0] ??
-    null;
 
   const transfers: SettlementTransfer[] = [];
   if (payer) {

@@ -6,7 +6,7 @@ import type {
   Participant,
   ParticipantExtraCharges,
 } from "@/types/bill";
-import { formatRupiah } from "@/lib/format";
+import { formatRupiah, getBadgeClassName } from "@/lib/format";
 import { getParticipantItems } from "@/lib/splitMath";
 
 interface ParticipantBreakdownRowProps {
@@ -21,13 +21,6 @@ interface ParticipantBreakdownRowProps {
   isExpanded: boolean;
   onToggleExpand: (id: string) => void;
 }
-
-const BADGE_CLASS_MAP: Record<string, string> = {
-  sultan: "krum-badge-sultan",
-  hemat: "krum-badge-hemat",
-  beban: "krum-badge-beban",
-  balance: "krum-badge-balance",
-};
 
 export default function ParticipantBreakdownRow({
   bill,
@@ -56,7 +49,7 @@ export default function ParticipantBreakdownRow({
       <span>{participant.emoji}</span>
       <span className="truncate">{participant.name}</span>
       {badge && (
-        <span className={`krum-badge ${BADGE_CLASS_MAP[badge.key]}`}>
+        <span className={`krum-badge ${getBadgeClassName(badge.key)}`}>
           {badge.icon} {t(badge.labelKey)}
         </span>
       )}

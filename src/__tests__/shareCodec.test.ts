@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import LZString from "lz-string";
-import { encodeShareHash, decodeShareHash } from "@/lib/shareCodec";
+import { encodeShareHash, decodeShareHash, packBillForShare } from "@/lib/shareCodec";
 import type { BillSession } from "@/types/bill";
 
 const SAMPLE_BILL: BillSession = {
@@ -83,5 +83,30 @@ describe("shareCodec", () => {
     expect(decodeShareHash("#other=abc")).toBeNull();
     expect(decodeShareHash("#share=")).toBeNull();
     expect(decodeShareHash("#share=not-valid-compressed-data!!!")).toBeNull();
+  });
+
+  it("round-trips optional customBadgeKey and omits 5th element when unset", () => {
+    const withTitle: BillSession = {
+      ...SAMPLE_BILL,
+      participants: [
+        {
+          id: "p1",
+          name: "Siti",
+          emoji: "🦊",
+          color: "#E85D3F",
+          customBadgeKey: "ultah",
+        },
+        { id: "p2", name: "Budi", emoji: "🐼", color: "#2E8B67" },
+      ],
+    };
+
+    const packed = packBillForShare(withTitle);
+    expect(packed[0][0]).toHaveLength(5);
+    expect(packed[0][0][4]).toBe("ultah");
+    expect(packed[0][1]).toHaveLength(4);
+
+    const decoded = decodeShareHash(encodeShareHash(withTitle));
+    expect(decoded?.participants[0].customBadgeKey).toBe("ultah");
+    expect(decoded?.participants[1].customBadgeKey).toBeUndefined();
   });
 });

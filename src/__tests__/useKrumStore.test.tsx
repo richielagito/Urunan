@@ -143,6 +143,9 @@ describe("useKrumStore", () => {
       result.current.toggleParticipantSettled("p2");
       result.current.setTax(99999);
       result.current.clearActiveBill();
+      expect(result.current.saveCurrentCrewAsPreset("Blocked Preset")).toBeNull();
+      expect(result.current.applyFriendPreset("nonexistent")).toBeNull();
+      result.current.deleteFriendPreset("nonexistent");
     });
 
     expect(result.current.activeBill.items).toHaveLength(1);
@@ -150,6 +153,7 @@ describe("useKrumStore", () => {
     expect(result.current.activeBill.tethers[0].participantIds).toEqual(["p1"]);
     expect(result.current.activeBill.settledParticipantIds ?? []).toEqual([]);
     expect(result.current.activeBill.tax).toBe(3000);
+    expect(result.current.friendPresets).toHaveLength(0);
 
     // Clone exits read-only mode and persists into local bills
     act(() => {
@@ -210,5 +214,77 @@ describe("useKrumStore", () => {
       result.current.toggleParticipantSettled(transferTarget);
     });
     expect(result.current.split.transfers[0].isSettled).toBe(false);
+  });
+
+  it("supports saving, updating, replacing, merging, and deleting friend group presets", () => {
+    const { result } = renderHook(() => useKrumStore());
+
+    // Update Siti with custom title before saving preset
+    act(() => {
+      result.current.updateParticipant("p1", "Siti", "🦊", "#E85D3F", "sopir");
+    });
+
+    act(() => {
+      result.current.saveCurrentCrewAsPreset("Geng Kantor");
+    });
+    expect(result.current.friendPresets).toHaveLength(1);
+    const presetId = result.current.friendPresets[0].id;
+    expect(result.current.friendPresets[0].members).toHaveLength(3);
+    expect(result.current.friendPresets[0].members[0].customBadgeKey).toBe("sopir");
+    expect(result.current.friendPresets[0].defaultPaymentNote).toContain("BCA");
+
+    // Same-name save updates in place rather than duplicating
+    act(() => {
+      result.current.addParticipant("Rina", "🐱", "#8F56B8", "ultah");
+    });
+    act(() => {
+      result.current.saveCurrentCrewAsPreset("geng kantor");
+    });
+    expect(result.current.friendPresets).toHaveLength(1);
+    expect(result.current.friendPresets[0].members).toHaveLength(4);
+
+    // On a fresh bill without tethers -> replaces participants, payer, and paymentNote
+    act(() => {
+      result.current.createNewBill("Ngopi Pagi");
+    });
+    expect(result.current.activeBill.participants).toHaveLength(2);
+    let applyRes: ReturnType<typeof result.current.applyFriendPreset> = null;
+    act(() => {
+      applyRes = result.current.applyFriendPreset(presetId);
+    });
+    expect(applyRes).toEqual({
+      mode: "replaced",
+      count: 4,
+      presetName: "geng kantor",
+    });
+    expect(result.current.activeBill.participants).toHaveLength(4);
+    expect(result.current.activeBill.participants[0].customBadgeKey).toBe("sopir");
+    expect(result.current.activeBill.paymentNote).toContain("BCA");
+
+    // On a bill WITH tethers -> merges only missing names without removing existing tethers
+    let itemId = "";
+    act(() => {
+      result.current.deleteParticipant(result.current.activeBill.participants[3].id);
+      itemId = result.current.addItem("Kopi", 25000, 1);
+    });
+    act(() => {
+      result.current.addTether(itemId, result.current.activeBill.participants[0].id);
+    });
+    act(() => {
+      applyRes = result.current.applyFriendPreset(presetId);
+    });
+    expect(applyRes).toEqual({
+      mode: "merged",
+      count: 1,
+      presetName: "geng kantor",
+    });
+    expect(result.current.activeBill.participants).toHaveLength(4);
+    expect(result.current.activeBill.tethers).toHaveLength(1);
+
+    // Delete preset
+    act(() => {
+      result.current.deleteFriendPreset(presetId);
+    });
+    expect(result.current.friendPresets).toHaveLength(0);
   });
 });

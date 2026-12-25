@@ -1,7 +1,30 @@
 import LZString from "lz-string";
-import type { BillSession, Participant, ReceiptItem, Tether } from "@/types/bill";
+import { CUSTOM_BADGE_PRESETS } from "@/lib/format";
+import type {
+  BillSession,
+  CustomBadgeKey,
+  Participant,
+  ReceiptItem,
+  Tether,
+} from "@/types/bill";
 
-type PackedParticipant = [id: string, name: string, emoji: string, color: string];
+const VALID_CUSTOM_BADGES = new Set<string>(
+  CUSTOM_BADGE_PRESETS.map((preset) => preset.key)
+);
+
+function parseCustomBadgeKey(value: unknown): CustomBadgeKey | undefined {
+  return typeof value === "string" && VALID_CUSTOM_BADGES.has(value)
+    ? (value as CustomBadgeKey)
+    : undefined;
+}
+
+type PackedParticipant = [
+  id: string,
+  name: string,
+  emoji: string,
+  color: string,
+  customBadgeKey?: CustomBadgeKey
+];
 type PackedItem = [id: string, name: string, price: number, quantity: number];
 type PackedTether = [itemId: string, participantIds: string[]];
 type PackedCharges = [tax: number, serviceCharge: number, discount: number, otherFees: number];
@@ -21,12 +44,11 @@ export type PackedBillV2 = [
 ];
 
 export function packBillForShare(bill: BillSession): PackedBillV2 {
-  const packedParticipants: PackedParticipant[] = bill.participants.map((p) => [
-    p.id,
-    p.name,
-    p.emoji,
-    p.color,
-  ]);
+  const packedParticipants: PackedParticipant[] = bill.participants.map((p) =>
+    p.customBadgeKey
+      ? [p.id, p.name, p.emoji, p.color, p.customBadgeKey]
+      : [p.id, p.name, p.emoji, p.color]
+  );
   const packedItems: PackedItem[] = bill.items.map((i) => [
     i.id,
     i.name,
@@ -64,21 +86,27 @@ function normalizeParticipants(raw: unknown): Participant[] {
   return raw
     .map((entry): Participant | null => {
       if (Array.isArray(entry) && entry.length >= 4) {
-        return {
+        const customBadgeKey = parseCustomBadgeKey(entry[4]);
+        const participant: Participant = {
           id: String(entry[0]),
           name: String(entry[1]),
           emoji: String(entry[2]),
           color: String(entry[3]),
         };
+        if (customBadgeKey) participant.customBadgeKey = customBadgeKey;
+        return participant;
       }
       if (entry && typeof entry === "object" && "id" in entry && "name" in entry) {
         const obj = entry as Partial<Participant>;
-        return {
+        const customBadgeKey = parseCustomBadgeKey(obj.customBadgeKey);
+        const participant: Participant = {
           id: String(obj.id),
           name: String(obj.name),
           emoji: typeof obj.emoji === "string" ? obj.emoji : "🦊",
           color: typeof obj.color === "string" ? obj.color : "#E85D3F",
         };
+        if (customBadgeKey) participant.customBadgeKey = customBadgeKey;
+        return participant;
       }
       return null;
     })

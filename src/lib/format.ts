@@ -1,4 +1,9 @@
-import type { BillSession, SplitCalculation } from "@/types/bill";
+import type {
+  BadgeKey,
+  BillSession,
+  CustomBadgeKey,
+  SplitCalculation,
+} from "@/types/bill";
 
 export const CERAMIC_COLORS = [
   "#E85D3F", // Persimmon Coral
@@ -9,14 +14,64 @@ export const CERAMIC_COLORS = [
   "#D45B7A", // Rose Clay
   "#26888A", // Deep Teal
   "#6C8B3E", // Olive Leaf
+  "#C84B31", // Terracotta
+  "#4F46E5", // Indigo Glaze
+  "#B85D19", // Burnt Ochre
+  "#1E88A8", // Cerulean Sea
+  "#A83D65", // Mulberry
+  "#3D7A5A", // Pine Ceramic
+  "#7C6A56", // Warm Taupe
+  "#5B6770", // Slate Stone
 ] as const;
 
 export const EMOJI_PRESETS = [
-  "🦊", "🐼", "🐨", "🐱", "🐸", "🦁",
-  "🐙", "🐧", "🐶", "🐵", "🦄", "🦖",
-  "🍕", "🍜", "☕", "🧋", "🍣", "🥑",
-  "🍩", "🍔", "👑", "🎩", "✨", "🌿",
+  "🦊", "🐼", "🐨", "🐱", "🐶", "🐸", "🦁", "🐯",
+  "🐻", "🐰", "🐙", "🐧", "🐵", "🦄", "🦖", "🐥",
+  "🦉", "🐝", "🦋", "🐳", "😎", "🤠", "🥳", "🤩",
+  "🤓", "🫠", "👻", "🤖", "👽", "🧙", "🥷", "👑",
+  "🎩", "✨", "🍜", "🍕", "🍣", "🍔", "🥟", "🌮",
+  "🍗", "🍟", "☕", "🧋", "🍵", "🍩", "🍰", "🍦",
 ] as const;
+
+export const CUSTOM_BADGE_PRESETS: ReadonlyArray<{
+  key: CustomBadgeKey;
+  icon: string;
+  labelKey: string;
+}> = [
+  { key: "ultah", icon: "🎂", labelKey: "badge_ultah" },
+  { key: "sopir", icon: "🚗", labelKey: "badge_sopir" },
+  { key: "fotografer", icon: "📸", labelKey: "badge_fotografer" },
+  { key: "gajian", icon: "💸", labelKey: "badge_gajian" },
+  { key: "tanggaltua", icon: "🍜", labelKey: "badge_tanggaltua" },
+  { key: "pedas", icon: "🌶️", labelKey: "badge_pedas" },
+  { key: "boba", icon: "🧋", labelKey: "badge_boba" },
+  { key: "mainchar", icon: "🌟", labelKey: "badge_mainchar" },
+];
+
+const BADGE_CLASS_LOOKUP: Record<BadgeKey, string> = {
+  sultan: "krum-badge-sultan",
+  gajian: "krum-badge-sultan",
+  pedas: "krum-badge-sultan",
+  hemat: "krum-badge-hemat",
+  donatur: "krum-badge-hemat",
+  beban: "krum-badge-beban",
+  boba: "krum-badge-beban",
+  balance: "krum-badge-balance",
+  tanggaltua: "krum-badge-balance",
+  kafein: "krum-badge-amber",
+  nyemil: "krum-badge-amber",
+  mainchar: "krum-badge-amber",
+  sosialita: "krum-badge-sky",
+  sopir: "krum-badge-sky",
+  fotografer: "krum-badge-sky",
+  maruk: "krum-badge-rose",
+  ultah: "krum-badge-rose",
+  solo: "krum-badge-teal",
+};
+
+export function getBadgeClassName(key: BadgeKey): string {
+  return BADGE_CLASS_LOOKUP[key] ?? "krum-badge-balance";
+}
 
 export function formatRupiah(amount: number): string {
   const rounded = Math.round(amount);

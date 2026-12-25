@@ -166,4 +166,116 @@ describe("calculateSplit", () => {
     expect(calc.transfers[0].from.id).toBe("p2");
     expect(calc.transfers[0].isSettled).toBe(true);
   });
+
+  it("assigns smart auto badges for middle spenders including donatur, kafein, sosialita, solo, and nyemil", () => {
+    const bill = makeBill({
+      participants: [
+        { id: "p_max", name: "Sultan", emoji: "🦁", color: "#E85D3F" },
+        { id: "p_payer", name: "Nalangin", emoji: "🦊", color: "#2E8B67" },
+        { id: "p_coffee", name: "Ngopi", emoji: "🐼", color: "#3B7DDD" },
+        { id: "p_share", name: "Patung", emoji: "🐨", color: "#CC8B18" },
+        { id: "p_solo", name: "Solo", emoji: "🐱", color: "#8F56B8" },
+        { id: "p_snack", name: "Ngemil", emoji: "🐸", color: "#D45B7A" },
+        { id: "p_min", name: "Hemat", emoji: "🐶", color: "#26888A" },
+      ],
+      items: [
+        { id: "i_steak", name: "Wagyu Steak", price: 200000, quantity: 1 },
+        { id: "i_mid1", name: "Nasi Goreng", price: 60000, quantity: 1 },
+        { id: "i_kopi", name: "Es Kopi Latte", price: 50000, quantity: 1 },
+        { id: "i_sh1", name: "Dimsum", price: 50000, quantity: 1 },
+        { id: "i_sh2", name: "Pizza", price: 50000, quantity: 1 },
+        { id: "i_solo", name: "Ramen Special", price: 45000, quantity: 1 },
+        { id: "i_snack", name: "Kentang Goreng", price: 60000, quantity: 1 },
+        { id: "i_min", name: "Air Mineral", price: 10000, quantity: 1 },
+      ],
+      tethers: [
+        { itemId: "i_steak", participantIds: ["p_max"] },
+        { itemId: "i_mid1", participantIds: ["p_payer"] },
+        { itemId: "i_kopi", participantIds: ["p_coffee"] },
+        { itemId: "i_sh1", participantIds: ["p_share", "p_snack"] },
+        { itemId: "i_sh2", participantIds: ["p_share", "p_max"] },
+        { itemId: "i_solo", participantIds: ["p_solo"] },
+        { itemId: "i_snack", participantIds: ["p_snack"] },
+        { itemId: "i_min", participantIds: ["p_min"] },
+      ],
+      tax: 0,
+      serviceCharge: 0,
+      discount: 0,
+      otherFees: 0,
+      payerId: "p_payer",
+    });
+
+    const calc = calculateSplit(bill);
+    expect(calc.badges.p_max?.key).toBe("sultan");
+    expect(calc.badges.p_min?.key).toBe("hemat");
+    expect(calc.badges.p_payer?.key).toBe("donatur");
+    expect(calc.badges.p_coffee?.key).toBe("kafein");
+    expect(calc.badges.p_share?.key).toBe("sosialita");
+    expect(calc.badges.p_solo?.key).toBe("solo");
+
+    // Verify nyemil specifically when a middle spender has exactly 1 shared item
+    const snackBill = makeBill({
+      participants: [
+        { id: "a", name: "Max", emoji: "🦁", color: "#E85D3F" },
+        { id: "b", name: "Mid", emoji: "🐸", color: "#2E8B67" },
+        { id: "c", name: "Min", emoji: "🐶", color: "#3B7DDD" },
+      ],
+      items: [
+        { id: "i1", name: "Steak", price: 100000, quantity: 1 },
+        { id: "i2", name: "Kentang", price: 60000, quantity: 1 },
+        { id: "i3", name: "Tahu", price: 10000, quantity: 1 },
+      ],
+      tethers: [
+        { itemId: "i1", participantIds: ["a"] },
+        { itemId: "i2", participantIds: ["b", "c"] },
+        { itemId: "i3", participantIds: ["c"] },
+      ],
+      tax: 0,
+      serviceCharge: 0,
+      discount: 0,
+      otherFees: 0,
+      payerId: "a",
+    });
+    const snackCalc = calculateSplit(snackBill);
+    // Mid total = 30k, Max = 100k, Min = 40k -> swap values so Mid is strictly between Min and Max
+    const snackMidBill = makeBill({
+      participants: snackBill.participants,
+      items: [
+        { id: "i1", name: "Steak", price: 100000, quantity: 1 },
+        { id: "i2", name: "Kentang", price: 60000, quantity: 1 },
+        { id: "i3", name: "Tahu", price: 10000, quantity: 1 },
+      ],
+      tethers: [
+        { itemId: "i1", participantIds: ["a"] },
+        { itemId: "i2", participantIds: ["a", "b"] },
+        { itemId: "i3", participantIds: ["c"] },
+      ],
+      tax: 0,
+      serviceCharge: 0,
+      discount: 0,
+      otherFees: 0,
+      payerId: "a",
+    });
+    expect(snackCalc.badges.a?.key).toBe("sultan");
+    expect(calculateSplit(snackMidBill).badges.b?.key).toBe("nyemil");
+  });
+
+  it("lets customBadgeKey override automatic spending badges", () => {
+    const bill = makeBill({
+      participants: [
+        {
+          id: "p1",
+          name: "Siti",
+          emoji: "🦊",
+          color: "#E85D3F",
+          customBadgeKey: "ultah",
+        },
+        { id: "p2", name: "Budi", emoji: "🐼", color: "#2E8B67" },
+      ],
+    });
+    const calc = calculateSplit(bill);
+    expect(calc.badges.p1?.key).toBe("ultah");
+    expect(calc.badges.p1?.icon).toBe("🎂");
+    expect(calc.badges.p2?.key).toBe("hemat");
+  });
 });
