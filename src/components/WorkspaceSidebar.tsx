@@ -71,6 +71,58 @@ interface WorkspaceSidebarProps {
 
 const TAB_KEYS: SidebarTab[] = ["items", "crew", "recap"];
 
+async function rasterizeImagesForCapture(node: HTMLElement): Promise<() => void> {
+  const images = Array.from(node.querySelectorAll("img"));
+  const swapped: Array<{ img: HTMLImageElement; originalSrc: string }> = [];
+
+  await Promise.all(
+    images.map(async (img) => {
+      try {
+        if (!img.complete) {
+          await new Promise<void>((resolve) => {
+            const done = () => resolve();
+            img.addEventListener("load", done, { once: true });
+            img.addEventListener("error", done, { once: true });
+          });
+        }
+        await img.decode?.().catch(() => {});
+
+        if (img.naturalWidth <= 0 || img.naturalHeight <= 0) return;
+
+        const rect = img.getBoundingClientRect();
+        let drawW = img.naturalWidth;
+        let drawH = img.naturalHeight;
+        if (rect.width > 0 && rect.height > 0) {
+          const scale = Math.min(rect.width / img.naturalWidth, rect.height / img.naturalHeight);
+          drawW = img.naturalWidth * scale;
+          drawH = img.naturalHeight * scale;
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(drawW * 3));
+        canvas.height = Math.max(1, Math.round(drawH * 3));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const pngUrl = canvas.toDataURL("image/png");
+        const originalSrc = img.getAttribute("src") ?? img.src;
+        swapped.push({ img, originalSrc });
+        img.src = pngUrl;
+        await img.decode?.().catch(() => {});
+      } catch {
+        // Degrade gracefully in environments without canvas support
+      }
+    })
+  );
+
+  return () => {
+    for (const { img, originalSrc } of swapped) {
+      img.src = originalSrc;
+    }
+  };
+}
+
 export default function WorkspaceSidebar({
   activeBill,
   split,
@@ -211,8 +263,10 @@ export default function WorkspaceSidebar({
       : "krum";
     const filename = `${slug}-recap.jpg`;
 
+    let restoreImages: (() => void) | null = null;
     try {
       const node = captureRef.current;
+      restoreImages = await rasterizeImagesForCapture(node);
       const dataUrl = await toJpeg(node, {
         width: node.offsetWidth,
         height: node.offsetHeight,
@@ -251,6 +305,7 @@ export default function WorkspaceSidebar({
     } catch {
       onNotify(t("qr_error"));
     } finally {
+      restoreImages?.();
       setIsSharingImage(false);
     }
   }, [activeBill.billName, onNotify, t]);

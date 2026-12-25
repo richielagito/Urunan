@@ -48,16 +48,44 @@ describe("ReadOnlyShareView & ShareRecapCard static export", () => {
     expect(screen.queryByText(/3 teman · 3 menu/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/split tanpa drama/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Dibuat dengan/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(/Mau split bill bareng teman\?/i)
-    ).toBeInTheDocument();
+    const promoTitle = screen.getByText(/Mau split bill bareng teman\?/i);
+    expect(promoTitle).toBeInTheDocument();
+    expect(promoTitle.closest(".krum-card")).toBeNull();
     expect(window.localStorage.getItem("krum_has_visited")).toBeNull();
 
     const cta = screen.getByRole("button", { name: /Cobain\s*krum\s*Gratis/i });
+    const promoRow = promoTitle.parentElement?.parentElement;
+    expect(promoRow).not.toBeNull();
+    expect(promoRow).toContainElement(cta);
+
     fireEvent.click(cta);
 
     expect(window.location.hash).toBe("");
     expect(screen.queryByText(/Link Share • Baca Saja/i)).not.toBeInTheDocument();
+  });
+
+  it("renders official bank SVG logo images and falls back to icon for non-bank notes", () => {
+    const cases: Array<{ note: string; alt: string | null; file: string | null }> = [
+      { note: "BCA 1234-5678-90 a.n. Siti", alt: "BCA", file: "bca.svg" },
+      { note: "Mandiri 1320012345678", alt: "Mandiri", file: "mandiri.svg" },
+      { note: "GoPay 0812-3456-7890", alt: "GoPay", file: "gopay.svg" },
+      { note: "Cash di kasir", alt: null, file: null },
+    ];
+
+    for (const { note, alt, file } of cases) {
+      const bill: BillSession = { ...SHARED_BILL, paymentNote: note };
+      const { container, unmount } = render(
+        <ShareRecapCard bill={bill} split={calculateSplit(bill)} />
+      );
+
+      if (alt && file) {
+        const img = screen.getByRole("img", { name: alt });
+        expect(img.getAttribute("src")).toContain(file);
+      } else {
+        expect(container.querySelector("img")).toBeNull();
+      }
+      unmount();
+    }
   });
 
   it("copies only the rekening digits when clicking Salin on ShareRecapCard", () => {

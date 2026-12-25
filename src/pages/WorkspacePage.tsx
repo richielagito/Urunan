@@ -93,7 +93,21 @@ export default function WorkspacePage() {
 
         <div className="max-w-md mx-auto flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2">
-            <KrumLogo size={28} />
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  window.localStorage.removeItem("krum_has_visited");
+                } catch {
+                  // Ignore storage errors
+                }
+                navigate("/");
+              }}
+              aria-label={t("home_tooltip")}
+              className="bg-transparent border-0 p-0 cursor-pointer"
+            >
+              <KrumLogo size={28} />
+            </button>
             <LanguageToggle />
           </div>
 
@@ -121,63 +135,41 @@ export default function WorkspacePage() {
             {t("expand_hint")}
           </p>
 
-          {/* Concise Promo Card */}
+          {/* Unboxed side-by-side promo strip */}
           <div
-            className="krum-card p-4 text-center flex flex-col items-center gap-2.5"
-            style={{ borderRadius: 20 }}
+            className="mt-1 pt-4 px-1 flex items-center justify-between gap-3"
+            style={{ borderTop: "1px solid var(--krum-border)" }}
           >
-            <h2
-              className="text-sm font-extrabold tracking-tight leading-snug"
-              style={{ color: "var(--krum-ink)" }}
-            >
-              {t("readonly_promo_title")}
-            </h2>
-
-            <p
-              className="text-xs inline-flex items-center justify-center gap-1 flex-wrap"
-              style={{ color: "var(--krum-muted)" }}
-            >
-              <span>{t("readonly_promo_desc_prefix")}</span>
-              <KrumWordmark
-                withMark
-                markSize={14}
-                className="text-xs ml-0.5"
+            <div className="min-w-0 flex-1 text-left flex flex-col gap-0.5">
+              <h2
+                className="text-[13px] sm:text-sm font-extrabold tracking-tight leading-snug"
                 style={{ color: "var(--krum-ink)" }}
-              />
-            </p>
+              >
+                {t("readonly_promo_title")}
+              </h2>
+              <p
+                className="text-[11px] sm:text-xs inline-flex items-center gap-1 flex-wrap leading-snug"
+                style={{ color: "var(--krum-muted)" }}
+              >
+                <span>{t("readonly_promo_desc_prefix")}</span>
+                <KrumWordmark
+                  withMark
+                  markSize={13}
+                  className="text-[11px] sm:text-xs ml-0.5"
+                  style={{ color: "var(--krum-ink)" }}
+                />
+              </p>
+            </div>
 
             <button
               type="button"
               onClick={() => store.createNewBill(t("new_bill_default"))}
-              className="krum-btn-primary w-full py-2.5 px-5 text-xs inline-flex items-center justify-center gap-1.5"
+              className="krum-btn-primary py-2.5 px-3.5 text-xs inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
             >
               <span>{t("readonly_promo_cta_prefix")}</span>
               <KrumWordmark className="text-xs" />
               <span>{t("readonly_promo_cta_suffix")}</span>
               <ArrowRight className="size-3.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                try {
-                  window.localStorage.removeItem("krum_has_visited");
-                } catch {
-                  // Ignore storage errors
-                }
-                navigate("/");
-              }}
-              className="bg-transparent border-0 text-xs font-semibold cursor-pointer inline-flex items-center gap-1"
-              style={{ color: "var(--krum-muted)" }}
-            >
-              <span>{t("readonly_promo_learn_prefix")}</span>
-              <KrumWordmark
-                className="text-xs"
-                style={{ color: "var(--krum-ink)" }}
-              />
-              {t("readonly_promo_learn_suffix") && (
-                <span>{t("readonly_promo_learn_suffix")}</span>
-              )}
             </button>
           </div>
         </div>
