@@ -1,15 +1,22 @@
-import React from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import LandingPage from "@/pages/LandingPage";
-import UrunanAppClient from "@/pages/UrunanAppClient";
+import WorkspacePage from "@/pages/WorkspacePage";
 
 function RootRoute() {
-  const hasVisited = localStorage.getItem("urunan_has_visited") === "true";
-  
+  const location = useLocation();
+
+  if (location.hash && location.hash.startsWith("#share=")) {
+    return <Navigate to={`/app${location.hash}`} replace />;
+  }
+
+  const hasVisited =
+    window.localStorage.getItem("krum_has_visited") === "true" ||
+    window.localStorage.getItem("urunan_has_visited") === "true";
+
   if (hasVisited) {
     return <Navigate to="/app" replace />;
   }
-  
+
   return <LandingPage />;
 }
 
@@ -18,7 +25,8 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<RootRoute />} />
-        <Route path="/app" element={<UrunanAppClient />} />
+        <Route path="/app" element={<WorkspacePage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );
