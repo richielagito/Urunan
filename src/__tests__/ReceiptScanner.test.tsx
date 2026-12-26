@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import "@/lib/i18n";
 import { setAppLanguage } from "@/lib/i18n";
 import ReceiptScanner from "@/components/ReceiptScanner";
@@ -11,7 +11,33 @@ vi.mock("@/lib/gemini", () => ({
   parseReceiptWithGemini: (...args: unknown[]) => mockParseReceiptWithGemini(...args),
 }));
 
-describe("ReceiptScanner non-blocking toast UI", () => {
+function renderMorphCard(onNotify = vi.fn(), onParsedItems = vi.fn()) {
+  return render(
+    <ReceiptScanner
+      geminiApiKey="test-key"
+      billName=""
+      onRequireSettings={vi.fn()}
+      onParsedItems={onParsedItems}
+      onTaxDetected={vi.fn()}
+      onServiceDetected={vi.fn()}
+      onDiscountDetected={vi.fn()}
+      onOtherFeesDetected={vi.fn()}
+      onBillNameDetected={vi.fn()}
+      onNotify={onNotify}
+      renderIdle={(scanTrigger) => (
+        <form aria-label="Tambah Item Form">
+          <div>
+            <h3>Tambah Item</h3>
+            {scanTrigger}
+          </div>
+          <input aria-label="Nama item" type="text" placeholder="Nama item" />
+        </form>
+      )}
+    />
+  );
+}
+
+describe("ReceiptScanner morphing Tambah Item card", () => {
   const origCreateObjectURL = URL.createObjectURL;
   const origRevokeObjectURL = URL.revokeObjectURL;
 
@@ -25,68 +51,67 @@ describe("ReceiptScanner non-blocking toast UI", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     URL.createObjectURL = origCreateObjectURL;
     URL.revokeObjectURL = origRevokeObjectURL;
   });
 
-  it("shows a non-blocking popover toast without rendering a modal dialog and updates compact trigger", async () => {
+  it("morphs the whole card into scanning, then success, then returns back to the idle form", async () => {
     let resolveScan!: (value: unknown) => void;
     mockParseReceiptWithGemini.mockImplementation(
       () => new Promise((resolve) => { resolveScan = resolve; })
     );
 
+    const onNotify = vi.fn();
     const onParsedItems = vi.fn();
-    render(
-      <ReceiptScanner
-        compact
-        geminiApiKey="test-key"
-        billName=""
-        onRequireSettings={vi.fn()}
-        onParsedItems={onParsedItems}
-        onTaxDetected={vi.fn()}
-        onServiceDetected={vi.fn()}
-        onDiscountDetected={vi.fn()}
-        onOtherFeesDetected={vi.fn()}
-        onBillNameDetected={vi.fn()}
-      />
-    );
+    renderMorphCard(onNotify, onParsedItems);
+
+    const card = document.querySelector(".krum-add-item-card") as HTMLElement;
+    expect(card).toHaveAttribute("data-scan-status", "idle");
+    expect(screen.getByLabelText("Nama item")).toBeInTheDocument();
 
     const input = screen.getByLabelText(/Pilih foto struk/i);
     const file = new File(["img"], "struk.jpg", { type: "image/jpeg" });
     fireEvent.change(input, { target: { files: [file] } });
 
-    // No blocking dialog anywhere
+    // No dialog or detached toast
     expect(document.querySelector("dialog")).toBeNull();
+    expect(document.querySelector(".krum-scan-toast")).toBeNull();
 
-    // Compact trigger remains in place with busy state
-    const busyLabel = screen.getByText("Memindai...").closest("label");
-    expect(busyLabel).toHaveAttribute("aria-busy", "true");
-
-    // Non-blocking toast renders in portal region with manual popover
-    const region = screen.getByRole("region", { name: "Status pemindaian struk" });
-    expect(region).toBeInTheDocument();
-    const toast = region.querySelector(".krum-scan-toast");
-    expect(toast).not.toBeNull();
-    expect(toast).toHaveAttribute("popover", "manual");
+    // Whole card morphed into scanning state
+    expect(card).toHaveAttribute("data-scan-status", "scanning");
+    expect(screen.queryByLabelText("Nama item")).not.toBeInTheDocument();
     expect(screen.getByText("Memindai struk…")).toBeInTheDocument();
     expect(screen.getByText("Kamu tetap bisa lanjut edit")).toBeInTheDocument();
     expect(screen.getByAltText("Receipt preview")).toHaveAttribute("src", "blob:mock-receipt");
 
-    resolveScan({
-      items: [{ name: "Bakmi Ayam", price: 35000, quantity: 1 }],
-      tax: 0,
-      serviceCharge: 0,
-      discount: 0,
-      otherFees: [],
-      billName: "",
+    vi.useFakeTimers();
+    await act(async () => {
+      resolveScan({
+        items: [{ name: "Bakmi Ayam", price: 35000, quantity: 1 }],
+        tax: 0,
+        serviceCharge: 0,
+        discount: 0,
+        otherFees: [],
+        billName: "",
+      });
     });
 
-    expect(await screen.findByText("Struk Berhasil Dibaca")).toBeInTheDocument();
+    expect(card).toHaveAttribute("data-scan-status", "success");
+    expect(screen.getByText("Struk Berhasil Dibaca")).toBeInTheDocument();
     expect(onParsedItems).toHaveBeenCalledTimes(1);
-    expect(document.querySelector("dialog")).toBeNull();
+    expect(onNotify).toHaveBeenCalledWith("1 item berhasil ditambahkan!");
+
+    // Auto-returns smoothly to idle after 2200ms
+    act(() => {
+      vi.advanceTimersByTime(2250);
+    });
+
+    expect(card).toHaveAttribute("data-scan-status", "idle");
+    expect(screen.getByLabelText("Nama item")).toBeInTheDocument();
   });
 
-  it("cancels an in-flight scan via AbortSignal without showing an error toast", async () => {
+  it("cancels an in-flight scan via AbortSignal and returns card cleanly to idle", async () => {
     let capturedSignal: AbortSignal | undefined;
     mockParseReceiptWithGemini.mockImplementation(
       (_file: File, _key: string, signal?: AbortSignal) =>
@@ -99,71 +124,49 @@ describe("ReceiptScanner non-blocking toast UI", () => {
     );
 
     const onNotify = vi.fn();
-    render(
-      <ReceiptScanner
-        compact
-        geminiApiKey="test-key"
-        billName=""
-        onRequireSettings={vi.fn()}
-        onParsedItems={vi.fn()}
-        onTaxDetected={vi.fn()}
-        onServiceDetected={vi.fn()}
-        onDiscountDetected={vi.fn()}
-        onOtherFeesDetected={vi.fn()}
-        onBillNameDetected={vi.fn()}
-        onNotify={onNotify}
-      />
-    );
+    renderMorphCard(onNotify);
 
+    const card = document.querySelector(".krum-add-item-card") as HTMLElement;
     const input = screen.getByLabelText(/Pilih foto struk/i);
-    const file = new File(["img"], "struk.jpg", { type: "image/jpeg" });
-    fireEvent.change(input, { target: { files: [file] } });
+    fireEvent.change(input, {
+      target: { files: [new File(["img"], "struk.jpg", { type: "image/jpeg" })] },
+    });
 
     expect(await screen.findByText("Memindai struk…")).toBeInTheDocument();
-    expect(capturedSignal).toBeDefined();
+    expect(card).toHaveAttribute("data-scan-status", "scanning");
     expect(capturedSignal?.aborted).toBe(false);
 
     fireEvent.click(screen.getByRole("button", { name: "Batalkan pemindaian" }));
 
     await waitFor(() => {
       expect(capturedSignal?.aborted).toBe(true);
-      expect(screen.queryByText("Memindai struk…")).not.toBeInTheDocument();
-      expect(screen.queryByText("Gagal Memindai Struk")).not.toBeInTheDocument();
+      expect(card).toHaveAttribute("data-scan-status", "idle");
+      expect(screen.getByLabelText("Nama item")).toBeInTheDocument();
     });
+    expect(screen.queryByText("Gagal Memindai Struk")).not.toBeInTheDocument();
     expect(onNotify).toHaveBeenCalledWith("Pemindaian struk dibatalkan.");
-    expect(screen.getByText("Scan")).toBeInTheDocument();
   });
 
-  it("shows scan errors in the non-blocking toast and dismisses cleanly", async () => {
+  it("shows errors inside the card with Coba Lagi and Kembali actions", async () => {
     mockParseReceiptWithGemini.mockRejectedValue(new Error("API quota exceeded"));
 
-    render(
-      <ReceiptScanner
-        compact
-        geminiApiKey="test-key"
-        billName=""
-        onRequireSettings={vi.fn()}
-        onParsedItems={vi.fn()}
-        onTaxDetected={vi.fn()}
-        onServiceDetected={vi.fn()}
-        onDiscountDetected={vi.fn()}
-        onOtherFeesDetected={vi.fn()}
-        onBillNameDetected={vi.fn()}
-      />
-    );
+    renderMorphCard();
 
+    const card = document.querySelector(".krum-add-item-card") as HTMLElement;
     const input = screen.getByLabelText(/Pilih foto struk/i);
-    const file = new File(["img"], "struk.jpg", { type: "image/jpeg" });
-    fireEvent.change(input, { target: { files: [file] } });
+    fireEvent.change(input, {
+      target: { files: [new File(["img"], "struk.jpg", { type: "image/jpeg" })] },
+    });
 
-    expect(document.querySelector("dialog")).toBeNull();
     expect(await screen.findByText("Gagal Memindai Struk")).toBeInTheDocument();
-    const toast = document.querySelector(".krum-scan-toast");
-    expect(toast?.textContent).toContain("API quota exceeded");
+    expect(card).toHaveAttribute("data-scan-status", "error");
+    expect(card.textContent).toContain("API quota exceeded");
+    expect(screen.getByRole("button", { name: "Coba Lagi" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Tutup notifikasi" }));
+    fireEvent.click(screen.getByRole("button", { name: "Kembali" }));
     await waitFor(() => {
-      expect(screen.queryByText("Gagal Memindai Struk")).not.toBeInTheDocument();
+      expect(card).toHaveAttribute("data-scan-status", "idle");
+      expect(screen.getByLabelText("Nama item")).toBeInTheDocument();
     });
   });
 });

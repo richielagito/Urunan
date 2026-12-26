@@ -25,6 +25,7 @@ import qrisLogo from "@/assets/banks/qris.svg?url";
 
 interface BankLogoBadgeProps {
   provider: PaymentProviderKey | null;
+  size?: "sm" | "control";
 }
 
 const BANK_LOGO_URLS: Record<PaymentProviderKey, string> = {
@@ -49,13 +50,17 @@ const BANK_LOGO_URLS: Record<PaymentProviderKey, string> = {
   qris: qrisLogo,
 };
 
-export default function BankLogoBadge({ provider }: BankLogoBadgeProps) {
+export default function BankLogoBadge({ provider, size = "sm" }: BankLogoBadgeProps) {
   const meta = getPaymentProviderMeta(provider);
+  const sizeClass =
+    size === "control"
+      ? "w-[56px] h-[var(--krum-control-h)] rounded-[var(--krum-radius-sm)]"
+      : "w-[54px] h-[34px] rounded-[10px]";
 
   if (!meta || !provider) {
     return (
       <span
-        className="w-[54px] h-[34px] rounded-[10px] inline-flex items-center justify-center shrink-0"
+        className={`${sizeClass} inline-flex items-center justify-center shrink-0`}
         style={{
           background: "var(--krum-surface)",
           border: "1px solid var(--krum-border)",
@@ -70,7 +75,7 @@ export default function BankLogoBadge({ provider }: BankLogoBadgeProps) {
 
   return (
     <span
-      className="w-[54px] h-[34px] px-1.5 py-1 rounded-[10px] inline-flex items-center justify-center shrink-0"
+      className={`${sizeClass} px-1.5 py-1 inline-flex items-center justify-center shrink-0`}
       style={{
         background: "#FFFFFF",
         border: "1px solid var(--krum-border)",

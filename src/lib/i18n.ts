@@ -142,6 +142,9 @@ const resources = {
       scan_cancel_aria: "Batalkan pemindaian",
       scan_cancelled: "Pemindaian struk dibatalkan.",
       scan_dismiss_aria: "Tutup notifikasi",
+      scan_retry_btn: "Coba Lagi",
+      scan_back_btn: "Kembali",
+      scan_add_more_btn: "Tambah item",
 
       // Items tab
       add_item_title: "Tambah Item",
@@ -458,6 +461,9 @@ const resources = {
       scan_cancel_aria: "Cancel scan",
       scan_cancelled: "Receipt scan cancelled.",
       scan_dismiss_aria: "Dismiss notification",
+      scan_retry_btn: "Try Again",
+      scan_back_btn: "Back",
+      scan_add_more_btn: "Add items",
 
       // Items tab
       add_item_title: "Add Item",

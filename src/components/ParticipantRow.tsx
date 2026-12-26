@@ -63,12 +63,12 @@ export default function ParticipantRow({
             value={editName}
             onChange={(e) => setEditName(e.target.value)}
             aria-label={t("friend_name_aria")}
-            className="krum-input py-1.5 flex-1 min-w-0"
+            className="krum-input flex-1 min-w-0"
           />
           <button
             type="button"
             onClick={handleSave}
-            className="krum-btn-primary w-8 h-8 inline-flex items-center justify-center shrink-0"
+            className="krum-btn-primary w-[var(--krum-control-h)] h-[var(--krum-control-h)] inline-flex items-center justify-center shrink-0"
             aria-label={t("save_btn")}
           >
             <Check className="size-4" />
@@ -76,7 +76,7 @@ export default function ParticipantRow({
           <button
             type="button"
             onClick={() => setIsEditing(false)}
-            className="krum-btn-secondary w-8 h-8 inline-flex items-center justify-center shrink-0"
+            className="krum-btn-secondary w-[var(--krum-control-h)] h-[var(--krum-control-h)] inline-flex items-center justify-center shrink-0"
             aria-label={t("cancel_btn")}
           >
             <X className="size-4" />
@@ -88,7 +88,7 @@ export default function ParticipantRow({
             {t("choose_title")}
           </span>
           <select
-            className="krum-input py-1.5 text-xs font-medium"
+            className="krum-input font-medium"
             aria-label={t("choose_title")}
             value={editTitle}
             onChange={(e) => setEditTitle(e.target.value as CustomBadgeKey | "")}

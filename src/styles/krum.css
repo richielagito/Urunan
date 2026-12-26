@@ -45,6 +45,9 @@
     --font-sans: "Plus Jakarta Sans", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-serif: "Instrument Serif", Georgia, "Iowan Old Style", serif;
     --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    interpolate-size: allow-keywords;
+    --krum-control-h: 40px;
+    --krum-control-font: 14px;
   }
 }
 
@@ -187,15 +190,30 @@
   }
 
   .krum-input {
+    box-sizing: border-box;
     background: var(--krum-surface);
     color: var(--krum-ink);
     border: 1px solid var(--krum-border);
     border-radius: var(--krum-radius-sm);
-    padding: 8px 11px;
-    font-size: 13px;
+    height: var(--krum-control-h);
+    min-height: var(--krum-control-h);
+    padding: 0 12px;
+    font-size: var(--krum-control-font);
+    line-height: 1.35;
     width: 100%;
     outline: none;
     transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  select.krum-input {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 34px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236d6c67' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 11px center;
+    background-size: 15px 15px;
+    cursor: pointer;
   }
 
   .krum-input:focus {
@@ -531,12 +549,15 @@
   }
 
   .krum-bill-name-input {
+    box-sizing: border-box;
     background: var(--krum-surface-subtle);
     border: 1px solid var(--krum-border);
     border-radius: 9999px;
-    padding: 5px 28px 5px 12px;
-    font-size: 13px;
+    height: 36px;
+    padding: 0 30px 0 14px;
+    font-size: 14px;
     font-weight: 700;
+    line-height: 1.3;
     color: var(--krum-ink);
     width: 100%;
     min-width: 0;
@@ -647,14 +668,19 @@
       color: var(--krum-ink);
     }
 
-    .krum-input,
+    :root {
+      --krum-control-h: 44px;
+      --krum-control-font: 16px;
+    }
+
     .krum-inline-input {
       font-size: 16px;
     }
 
     .krum-bill-name-input {
+      height: 38px;
       font-size: 16px;
-      padding: 4px 26px 4px 10px;
+      padding: 0 28px 0 12px;
     }
   }
 
@@ -680,91 +706,172 @@
     overscroll-behavior: contain;
   }
 
-  /* Non-blocking floating receipt scan toast */
-  .krum-scan-toast-region {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 75;
-  }
-
-  .krum-scan-toast {
-    position: fixed;
-    inset: auto 20px 20px auto;
-    margin: 0;
-    padding: 0;
-    width: min(372px, calc(100vw - 24px));
-    color: var(--krum-ink);
-    pointer-events: auto;
-    z-index: 75;
-    opacity: 1;
-    transform: translateY(0);
-    transition:
-      opacity 180ms ease,
-      transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-      display 180ms ease,
-      overlay 180ms ease;
-    transition-behavior: allow-discrete;
-  }
-
-  .krum-scan-toast[popover] {
+  /* Morphing Tambah Item / Receipt Scan Card */
+  .krum-add-item-card {
+    position: relative;
+    overflow: hidden;
+    padding: 12px;
+    background: var(--krum-surface-subtle);
     border: 1px solid var(--krum-border);
-    background: var(--krum-surface);
+    border-radius: var(--krum-radius-md);
+    min-height: 136px;
+    block-size: auto;
+    transition:
+      background-color 260ms ease,
+      border-color 260ms ease,
+      box-shadow 260ms ease,
+      block-size 280ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .krum-scan-toast[popover]:is(:popover-open, .\:popover-open) {
-    display: block;
+  .krum-add-item-card[data-scan-status="scanning"] {
+    background: color-mix(in srgb, var(--krum-accent-soft) 52%, var(--krum-surface));
+    border-color: color-mix(in srgb, var(--krum-accent) 45%, var(--krum-border));
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--krum-accent) 12%, transparent);
   }
 
-  @starting-style {
-    .krum-scan-toast {
+  .krum-add-item-card[data-scan-status="success"] {
+    background: color-mix(in srgb, var(--krum-success-bg) 78%, var(--krum-surface));
+    border-color: color-mix(in srgb, var(--krum-success-fg) 38%, var(--krum-border));
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--krum-success-fg) 10%, transparent);
+  }
+
+  .krum-add-item-card[data-scan-status="error"] {
+    background: color-mix(in srgb, var(--krum-danger-bg) 75%, var(--krum-surface));
+    border-color: color-mix(in srgb, var(--krum-danger-fg) 30%, var(--krum-border));
+  }
+
+  @keyframes krumCardStageIn {
+    from {
       opacity: 0;
-      transform: translateY(10px);
+      transform: translateY(6px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
     }
   }
 
-  @keyframes krumScanMiniLaser {
-    0% {
-      transform: translateY(2px);
+  .krum-scan-stage-in {
+    animation: krumCardStageIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes krumScanAmbient {
+    0%,
+    100% {
+      transform: translateX(-35%);
+      opacity: 0.45;
     }
     50% {
-      transform: translateY(46px);
-    }
-    100% {
-      transform: translateY(2px);
+      transform: translateX(35%);
+      opacity: 0.85;
     }
   }
 
-  .krum-scan-mini-laser {
+  .krum-scan-card-ambient {
+    position: absolute;
+    inset: -12px;
+    background: radial-gradient(
+      ellipse 65% 55% at 50% 0%,
+      color-mix(in srgb, var(--krum-accent) 16%, transparent),
+      transparent 70%
+    );
+    pointer-events: none;
+    animation: krumScanAmbient 2.6s ease-in-out infinite;
+  }
+
+  @keyframes krumScanDotPulse {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.45;
+      transform: scale(0.8);
+    }
+  }
+
+  .krum-scan-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background: var(--krum-accent);
+    flex-shrink: 0;
+    animation: krumScanDotPulse 1.2s ease-in-out infinite;
+  }
+
+  @keyframes krumScanCardLaser {
+    0% {
+      transform: translateY(-100%);
+    }
+    50% {
+      transform: translateY(150%);
+    }
+    100% {
+      transform: translateY(-100%);
+    }
+  }
+
+  .krum-scan-card-laser {
     position: absolute;
     left: 0;
     right: 0;
     top: 0;
-    height: 2px;
-    background: linear-gradient(90deg, transparent, var(--krum-accent), transparent);
-    box-shadow: 0 0 8px color-mix(in srgb, var(--krum-accent) 70%, transparent);
+    height: 24px;
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      color-mix(in srgb, var(--krum-accent) 28%, transparent) 85%,
+      var(--krum-accent) 100%
+    );
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--krum-accent) 55%, transparent);
     pointer-events: none;
-    animation: krumScanMiniLaser 1.6s ease-in-out infinite;
+    animation: krumScanCardLaser 1.75s ease-in-out infinite;
   }
 
-  @media (max-width: 899px) {
-    .krum-scan-toast {
-      inset: auto 12px 76px 12px;
-      width: auto;
-      max-width: 400px;
-      margin: 0 auto;
+  @keyframes krumScanSuccessPop {
+    0% {
+      transform: scale(0.6);
+      opacity: 0;
     }
+    70% {
+      transform: scale(1.08);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+
+  .krum-scan-success-pop {
+    animation: krumScanSuccessPop 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .krum-add-item-card ::view-transition-group(*) {
+    animation-duration: 280ms;
+    animation-timing-function: ease-in-out;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .krum-scan-toast {
-      transition: none;
-      transform: none;
+    .krum-add-item-card,
+    .krum-scan-stage-in,
+    .krum-scan-card-ambient,
+    .krum-scan-dot,
+    .krum-scan-card-laser,
+    .krum-scan-success-pop {
+      animation: none !important;
+      transition: none !important;
     }
 
-    .krum-scan-mini-laser {
-      animation: none;
-      transform: translateY(24px);
+    .krum-scan-card-laser {
+      transform: translateY(22px);
+    }
+
+    .krum-add-item-card ::view-transition-group(*),
+    .krum-add-item-card ::view-transition-old(*),
+    .krum-add-item-card ::view-transition-new(*) {
+      animation: none !important;
     }
   }
 

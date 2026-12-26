@@ -78,91 +78,85 @@ export default function ItemsTab({
 
   const quickAddBlock = (
     <div className="flex flex-col gap-3">
-      <form
-        onSubmit={handleAddSubmit}
-        className="p-3 flex flex-col gap-2.5"
-        style={{
-          background: "var(--krum-surface-subtle)",
-          border: "1px solid var(--krum-border)",
-          borderRadius: "var(--krum-radius-md)",
-        }}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-bold" style={{ color: "var(--krum-ink)" }}>
-            {t("add_item_title")}
-          </h3>
-          <ReceiptScanner
-            compact
-            geminiApiKey={geminiApiKey}
-            billName={bill.billName}
-            onRequireSettings={onRequireSettings}
-            onParsedItems={onAddParsedItems}
-            onTaxDetected={onSetTax}
-            onServiceDetected={onSetServiceCharge}
-            onDiscountDetected={onSetDiscount}
-            onOtherFeesDetected={onSetOtherFees}
-            onBillNameDetected={onSetBillName}
-            onNotify={onNotify}
-          />
-        </div>
+      <ReceiptScanner
+        geminiApiKey={geminiApiKey}
+        billName={bill.billName}
+        onRequireSettings={onRequireSettings}
+        onParsedItems={onAddParsedItems}
+        onTaxDetected={onSetTax}
+        onServiceDetected={onSetServiceCharge}
+        onDiscountDetected={onSetDiscount}
+        onOtherFeesDetected={onSetOtherFees}
+        onBillNameDetected={onSetBillName}
+        onNotify={onNotify}
+        renderIdle={(scanTrigger) => (
+          <form onSubmit={handleAddSubmit} className="flex flex-col gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold" style={{ color: "var(--krum-ink)" }}>
+                {t("add_item_title")}
+              </h3>
+              {scanTrigger}
+            </div>
 
-        <input
-          type="text"
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          placeholder={t("item_name_placeholder")}
-          aria-label={t("item_name_aria")}
-          className="krum-input py-2"
-        />
-
-        <div className="grid grid-cols-[62px_1fr_auto] gap-2 items-center">
-          <div className="relative flex items-center">
-            <span
-              className="absolute left-2 text-xs pointer-events-none select-none"
-              style={{ color: "var(--krum-muted)" }}
-            >
-              ×
-            </span>
-            <input
-              type="number"
-              min="1"
-              value={newQty}
-              onChange={(e) => setNewQty(e.target.value)}
-              aria-label={t("item_qty_aria")}
-              className="krum-input krum-mono py-2 pl-5 pr-1 text-center"
-            />
-          </div>
-
-          <div className="relative flex items-center">
-            <span
-              className="absolute left-2.5 text-xs font-medium pointer-events-none select-none"
-              style={{ color: "var(--krum-muted)" }}
-            >
-              Rp
-            </span>
             <input
               type="text"
-              inputMode="numeric"
-              value={formatRupiahInput(newPrice)}
-              onChange={(e) =>
-                setNewPrice(parseRupiahInput(e.target.value).toString())
-              }
-              placeholder={t("item_price_placeholder")}
-              aria-label={t("item_price_aria")}
-              className="krum-input krum-mono py-2 pl-8 pr-2.5"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder={t("item_name_placeholder")}
+              aria-label={t("item_name_aria")}
+              className="krum-input"
             />
-          </div>
 
-          <button
-            type="submit"
-            className="krum-btn-primary h-9 px-3.5 inline-flex items-center justify-center gap-1 text-xs"
-            aria-label={t("add_btn")}
-          >
-            <Plus className="size-4" />
-            <span>{t("add_btn")}</span>
-          </button>
-        </div>
-      </form>
+            <div className="grid grid-cols-[68px_1fr_auto] gap-2 items-center">
+              <div className="relative flex items-center">
+                <span
+                  className="absolute left-2.5 text-xs pointer-events-none select-none"
+                  style={{ color: "var(--krum-muted)" }}
+                >
+                  ×
+                </span>
+                <input
+                  type="number"
+                  min="1"
+                  value={newQty}
+                  onChange={(e) => setNewQty(e.target.value)}
+                  aria-label={t("item_qty_aria")}
+                  className="krum-input krum-mono pl-6 pr-1.5 text-center"
+                />
+              </div>
+
+              <div className="relative flex items-center">
+                <span
+                  className="absolute left-3 text-xs font-medium pointer-events-none select-none"
+                  style={{ color: "var(--krum-muted)" }}
+                >
+                  Rp
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={formatRupiahInput(newPrice)}
+                  onChange={(e) =>
+                    setNewPrice(parseRupiahInput(e.target.value).toString())
+                  }
+                  placeholder={t("item_price_placeholder")}
+                  aria-label={t("item_price_aria")}
+                  className="krum-input krum-mono pl-9 pr-3"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="krum-btn-primary h-[var(--krum-control-h)] px-4 inline-flex items-center justify-center gap-1 text-xs"
+                aria-label={t("add_btn")}
+              >
+                <Plus className="size-4" />
+                <span>{t("add_btn")}</span>
+              </button>
+            </div>
+          </form>
+        )}
+      />
 
       <ChargesAccordion
         bill={bill}

@@ -81,28 +81,28 @@ export default function ChargesAccordion({
           className="px-3.5 pb-3.5 pt-2 flex flex-col gap-3"
           style={{ borderTop: "1px solid var(--krum-border)" }}
         >
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center justify-between gap-1">
+          <div className="grid grid-cols-2 gap-2.5 items-end">
+            <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col items-start gap-1">
                 <label
                   htmlFor="krum-tax"
-                  className="text-xs font-medium"
+                  className="text-xs font-medium whitespace-nowrap"
                   style={{ color: "var(--krum-muted)" }}
                 >
                   {t("tax_label")}
                 </label>
                 {itemSubtotal > 0 && (
-                  <div className="inline-flex gap-1">
+                  <div className="inline-flex flex-wrap gap-1">
                     <button
                       type="button"
-                      className="krum-chip"
+                      className="krum-chip whitespace-nowrap"
                       onClick={() => onSetTax(Math.round(itemSubtotal * 0.1))}
                     >
                       {t("preset_pb1")}
                     </button>
                     <button
                       type="button"
-                      className="krum-chip"
+                      className="krum-chip whitespace-nowrap"
                       onClick={() => onSetTax(Math.round(itemSubtotal * 0.11))}
                     >
                       {t("preset_ppn")}
@@ -112,7 +112,7 @@ export default function ChargesAccordion({
               </div>
               <div className="relative flex items-center">
                 <span
-                  className="absolute left-2.5 text-xs pointer-events-none select-none"
+                  className="absolute left-3 text-xs pointer-events-none select-none"
                   style={{ color: "var(--krum-muted)" }}
                 >
                   Rp
@@ -124,25 +124,25 @@ export default function ChargesAccordion({
                   placeholder="0"
                   value={formatRupiahInput(bill.tax)}
                   onChange={(e) => onSetTax(parseRupiahInput(e.target.value))}
-                  className="krum-input krum-mono py-1.5 pl-8 pr-2 text-xs"
+                  className="krum-input krum-mono pl-9 pr-3"
                 />
               </div>
             </div>
 
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center justify-between gap-1">
+            <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col items-start gap-1">
                 <label
                   htmlFor="krum-service"
-                  className="text-xs font-medium"
+                  className="text-xs font-medium whitespace-nowrap"
                   style={{ color: "var(--krum-muted)" }}
                 >
                   {t("service_label")}
                 </label>
                 {itemSubtotal > 0 && (
-                  <div className="inline-flex gap-1">
+                  <div className="inline-flex flex-wrap gap-1">
                     <button
                       type="button"
-                      className="krum-chip"
+                      className="krum-chip whitespace-nowrap"
                       onClick={() =>
                         onSetServiceCharge(Math.round(itemSubtotal * 0.05))
                       }
@@ -151,7 +151,7 @@ export default function ChargesAccordion({
                     </button>
                     <button
                       type="button"
-                      className="krum-chip"
+                      className="krum-chip whitespace-nowrap"
                       onClick={() =>
                         onSetServiceCharge(Math.round(itemSubtotal * 0.07))
                       }
@@ -163,7 +163,7 @@ export default function ChargesAccordion({
               </div>
               <div className="relative flex items-center">
                 <span
-                  className="absolute left-2.5 text-xs pointer-events-none select-none"
+                  className="absolute left-3 text-xs pointer-events-none select-none"
                   style={{ color: "var(--krum-muted)" }}
                 >
                   Rp
@@ -177,7 +177,7 @@ export default function ChargesAccordion({
                   onChange={(e) =>
                     onSetServiceCharge(parseRupiahInput(e.target.value))
                   }
-                  className="krum-input krum-mono py-1.5 pl-8 pr-2 text-xs"
+                  className="krum-input krum-mono pl-9 pr-3"
                 />
               </div>
             </div>
@@ -191,7 +191,7 @@ export default function ChargesAccordion({
               </span>
               <div className="relative flex items-center">
                 <span
-                  className="absolute left-2.5 text-xs pointer-events-none select-none"
+                  className="absolute left-3 text-xs pointer-events-none select-none"
                   style={{ color: "var(--krum-muted)" }}
                 >
                   Rp
@@ -205,7 +205,7 @@ export default function ChargesAccordion({
                   onChange={(e) =>
                     onSetDiscount(parseRupiahInput(e.target.value))
                   }
-                  className="krum-input krum-mono py-1.5 pl-8 pr-2 text-xs"
+                  className="krum-input krum-mono pl-9 pr-3"
                   style={
                     bill.discount > 0
                       ? { color: "var(--krum-success-fg)", fontWeight: 700 }
@@ -224,7 +224,7 @@ export default function ChargesAccordion({
               </span>
               <div className="relative flex items-center">
                 <span
-                  className="absolute left-2.5 text-xs pointer-events-none select-none"
+                  className="absolute left-3 text-xs pointer-events-none select-none"
                   style={{ color: "var(--krum-muted)" }}
                 >
                   Rp
@@ -238,7 +238,7 @@ export default function ChargesAccordion({
                   onChange={(e) =>
                     onSetOtherFees(parseRupiahInput(e.target.value))
                   }
-                  className="krum-input krum-mono py-1.5 pl-8 pr-2 text-xs"
+                  className="krum-input krum-mono pl-9 pr-3"
                 />
               </div>
             </label>

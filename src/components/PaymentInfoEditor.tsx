@@ -80,7 +80,7 @@ export default function PaymentInfoEditor({
           {t("payment_bank_label")}
         </label>
         <div className="flex items-center gap-2">
-          <BankLogoBadge provider={logoProvider} />
+          <BankLogoBadge provider={logoProvider} size="control" />
           <select
             id={bankId}
             name="payment-bank"
@@ -93,7 +93,7 @@ export default function PaymentInfoEditor({
                   nextProvider === "other" ? fields.customBankName : "",
               });
             }}
-            className="krum-input py-2 font-semibold flex-1 min-w-0"
+            className="krum-input font-semibold flex-1 min-w-0"
           >
             <option value="">{t("payment_bank_placeholder")}</option>
             <optgroup label={t("payment_group_banks")}>
@@ -134,7 +134,7 @@ export default function PaymentInfoEditor({
             placeholder={t("payment_custom_bank_placeholder")}
             autoComplete="off"
             enterKeyHint="next"
-            className="krum-input py-2 text-xs"
+            className="krum-input"
           />
         </div>
       )}
@@ -169,7 +169,7 @@ export default function PaymentInfoEditor({
           placeholder={
             isQris ? t("payment_qris_placeholder") : t("payment_account_placeholder")
           }
-          className={`krum-input py-2 text-xs ${isQris ? "" : "krum-mono font-semibold"}`}
+          className={`krum-input ${isQris ? "" : "krum-mono font-semibold"}`}
         />
       </div>
 
@@ -195,7 +195,7 @@ export default function PaymentInfoEditor({
               ? `mis. ${payerName}`
               : t("payment_holder_placeholder")
           }
-          className="krum-input py-2 text-xs"
+          className="krum-input"
         />
       </div>
 

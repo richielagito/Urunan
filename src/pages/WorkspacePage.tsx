@@ -228,20 +228,20 @@ export default function WorkspacePage() {
                 {t("settings_desc")}
               </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0 sm:w-[320px]">
+            <div className="flex items-center gap-2 shrink-0 sm:w-[340px]">
               <input
                 type="password"
                 value={store.geminiApiKey}
                 onChange={(e) => store.setGeminiApiKey(e.target.value)}
                 placeholder={t("settings_placeholder")}
                 aria-label={t("settings_placeholder")}
-                className="krum-input krum-mono py-1.5 text-xs flex-1 min-w-0"
+                className="krum-input krum-mono flex-1 min-w-0"
               />
               {store.geminiApiKey && (
                 <button
                   type="button"
                   onClick={() => store.setGeminiApiKey("")}
-                  className="krum-btn-secondary px-2.5 py-1.5 text-xs shrink-0"
+                  className="krum-btn-secondary h-[var(--krum-control-h)] px-3 text-xs shrink-0"
                   style={{ color: "var(--krum-danger-fg)" }}
                 >
                   {t("settings_clear")}
@@ -250,10 +250,10 @@ export default function WorkspacePage() {
               <button
                 type="button"
                 onClick={() => setShowSettings(false)}
-                className="krum-btn-secondary w-8 h-8 inline-flex items-center justify-center shrink-0"
+                className="krum-btn-secondary w-[var(--krum-control-h)] h-[var(--krum-control-h)] inline-flex items-center justify-center shrink-0"
                 aria-label={t("share_dialog_close")}
               >
-                <X className="size-3.5" />
+                <X className="size-4" />
               </button>
             </div>
           </div>

@@ -165,12 +165,12 @@ export default function FriendGroupPresets({
             onChange={(e) => setPresetName(e.target.value)}
             placeholder={t("presets_name_placeholder")}
             aria-label={t("presets_name_placeholder")}
-            className="krum-input py-1.5 text-xs flex-1 min-w-0"
+            className="krum-input flex-1 min-w-0"
           />
           <button
             type="submit"
             disabled={!hasCurrentCrew || !presetName.trim()}
-            className="krum-btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1 shrink-0"
+            className="krum-btn-primary h-[var(--krum-control-h)] px-3.5 text-xs inline-flex items-center gap-1 shrink-0"
           >
             <Check className="size-3.5" />
             <span>{t("presets_save_btn")}</span>
