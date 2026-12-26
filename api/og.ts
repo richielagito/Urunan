@@ -1,8 +1,8 @@
 import { ImageResponse } from "@vercel/og";
-import { formatRupiah } from "../src/lib/format";
-import { parsePaymentNote } from "../src/lib/paymentInfo";
-import { decodeShareCode } from "../src/lib/shareCodec";
-import { calculateSplit } from "../src/lib/splitMath";
+import { formatRupiah } from "../src/lib/format.js";
+import { parsePaymentNote } from "../src/lib/paymentInfo.js";
+import { decodeShareCode } from "../src/lib/shareCodec.js";
+import { calculateSplit } from "../src/lib/splitMath.js";
 
 type StyleRecord = Record<string, string | number | undefined>;
 type ChildNode = OgNode | string | null | false | undefined;

@@ -4,14 +4,14 @@ import {
   CERAMIC_COLORS,
   CUSTOM_BADGE_PRESETS,
   EMOJI_PRESETS,
-} from "./format";
+} from "./format.js";
 import type {
   BillSession,
   CustomBadgeKey,
   Participant,
   ReceiptItem,
   Tether,
-} from "../types/bill";
+} from "../types/bill.js";
 
 const VALID_CUSTOM_BADGES = new Set<string>(
   CUSTOM_BADGE_PRESETS.map((preset) => preset.key)

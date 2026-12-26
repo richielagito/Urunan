@@ -1,7 +1,7 @@
-import { formatRupiah } from "../src/lib/format";
-import { parsePaymentNote } from "../src/lib/paymentInfo";
-import { decodeShareCode, extractShareCodeFromPath } from "../src/lib/shareCodec";
-import { calculateSplit } from "../src/lib/splitMath";
+import { formatRupiah } from "../src/lib/format.js";
+import { parsePaymentNote } from "../src/lib/paymentInfo.js";
+import { decodeShareCode, extractShareCodeFromPath } from "../src/lib/shareCodec.js";
+import { calculateSplit } from "../src/lib/splitMath.js";
 
 const DEFAULT_ORIGIN = "https://trykrum.vercel.app";
 const CODE_PATTERN = /^[0-9A-Z]{2,4096}$/i;

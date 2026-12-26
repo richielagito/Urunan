@@ -3,7 +3,7 @@ import type {
   BillSession,
   CustomBadgeKey,
   SplitCalculation,
-} from "../types/bill";
+} from "../types/bill.js";
 
 export const CERAMIC_COLORS = [
   "#E85D3F", // Persimmon Coral
