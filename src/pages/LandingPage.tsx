@@ -1,150 +1,175 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, Pointer, ScanText, ShieldCheck, Share2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { createStarterBill } from "@/hooks/useKrumStore";
-import { calculateSplit } from "@/lib/splitMath";
 import KrumLogo, { KrumWordmark } from "@/components/KrumLogo";
 import LanguageToggle from "@/components/LanguageToggle";
-import ShareRecapCard from "@/components/ShareRecapCard";
-
-const SAMPLE_BILL = createStarterBill();
-const SAMPLE_SPLIT = calculateSplit(SAMPLE_BILL);
+import InteractiveHeroDemo from "@/components/landing/InteractiveHeroDemo";
+import BankLogoRibbon from "@/components/landing/BankLogoRibbon";
+import WorkflowSection from "@/components/landing/WorkflowSection";
+import CraftShowcaseSection from "@/components/landing/CraftShowcaseSection";
 
 export default function LandingPage() {
   const { t } = useTranslation();
 
-  const features = [
-    { icon: Pointer, title: t("feat_1_title"), desc: t("feat_1_desc") },
-    { icon: ScanText, title: t("feat_2_title"), desc: t("feat_2_desc") },
-    { icon: ShieldCheck, title: t("feat_3_title"), desc: t("feat_3_desc") },
-    { icon: Share2, title: t("feat_4_title"), desc: t("feat_4_desc") },
-  ];
-
   return (
     <div className="min-h-dvh krum-canvas-bg flex flex-col">
-      {/* Top Bar */}
-      <header className="w-full max-w-6xl mx-auto px-5 sm:px-8 pt-6 pb-2 flex items-center justify-between gap-3">
-        <KrumLogo size={32} />
-        <div className="flex items-center gap-2.5">
-          <LanguageToggle />
+      <a href="#landing-main" className="krum-skip-link visually-hidden">
+        {t("skip_to_content")}
+      </a>
+
+      {/* Sticky Ceramic Header */}
+      <header className="krum-landing-header w-full">
+        <div className="w-full max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
           <Link
-            to="/app"
-            className="krum-btn-secondary px-4 py-2 text-xs inline-flex items-center no-underline"
+            to="/"
+            className="no-underline inline-flex items-center"
+            aria-label="krum"
           >
-            {t("landing_open_app")}
+            <KrumLogo size={30} />
           </Link>
+
+          <nav
+            aria-label="Landing"
+            className="hidden md:flex items-center gap-6 text-xs font-semibold"
+            style={{ color: "var(--krum-muted)" }}
+          >
+            <a
+              href="#cara-kerja"
+              className="no-underline hover:underline"
+              style={{ color: "inherit" }}
+            >
+              {t("nav_how")}
+            </a>
+            <a
+              href="#fitur"
+              className="no-underline hover:underline"
+              style={{ color: "inherit" }}
+            >
+              {t("nav_features")}
+            </a>
+            <a
+              href="#privasi"
+              className="no-underline hover:underline"
+              style={{ color: "inherit" }}
+            >
+              {t("nav_privacy")}
+            </a>
+          </nav>
+
+          <div className="flex items-center gap-2.5">
+            <LanguageToggle />
+            <Link
+              to="/app"
+              className="krum-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5 no-underline whitespace-nowrap"
+            >
+              <span>{t("landing_open_app")}</span>
+              <ArrowRight className="size-3.5" />
+            </Link>
+          </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-5 sm:px-8 py-10 sm:py-16 flex flex-col justify-center">
-        <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-12 items-center">
-          {/* Hero Text */}
-          <div className="flex flex-col items-start gap-6">
-            <span
-              className="text-xs font-semibold px-3 py-1 rounded-full border"
-              style={{
-                background: "var(--krum-surface)",
-                borderColor: "var(--krum-border)",
-                color: "var(--krum-muted)",
-              }}
-            >
-              {t("landing_badge")}
+      <main id="landing-main" className="flex-1">
+        {/* Editorial Hero + Live Interactive Playground */}
+        <section className="w-full max-w-6xl mx-auto px-5 sm:px-8 pt-12 sm:pt-20 pb-6 flex flex-col items-center text-center">
+          <h1
+            className="krum-landing-h1 font-extrabold max-w-4xl"
+            style={{ color: "var(--krum-ink)" }}
+          >
+            {t("landing_title_prefix")}
+            <span className="krum-serif italic font-normal">
+              {t("landing_title_serif")}
             </span>
+          </h1>
 
-            <div className="flex flex-col gap-3">
-              <h1
-                className="text-4xl sm:text-6xl font-extrabold tracking-tight leading-[1.06]"
+          <p
+            className="text-sm sm:text-base leading-relaxed max-w-xl mt-5"
+            style={{ color: "var(--krum-muted)" }}
+          >
+            {t("landing_desc")}
+          </p>
+
+          <div className="flex flex-col items-center gap-3 mt-7">
+            <Link
+              to="/app"
+              className="krum-btn-primary px-7 py-3.5 text-sm inline-flex items-center gap-1.5 no-underline"
+            >
+              <span>{t("landing_cta_prefix")}</span>
+              <KrumWordmark className="text-sm" />
+              <span>{t("landing_cta_suffix")}</span>
+              <ArrowRight className="size-4 ml-0.5" />
+            </Link>
+            <p
+              className="text-xs font-medium"
+              style={{ color: "var(--krum-muted)" }}
+            >
+              {t("landing_trust_line")}
+            </p>
+          </div>
+
+          <InteractiveHeroDemo />
+        </section>
+
+        <BankLogoRibbon />
+        <WorkflowSection />
+        <CraftShowcaseSection />
+
+        {/* Editorial Colophon & Closing CTA */}
+        <section className="w-full max-w-4xl mx-auto px-5 sm:px-8 py-14 sm:py-20 text-center">
+          <div
+            className="pt-14 flex flex-col items-center gap-5 krum-reveal"
+            style={{ borderTop: "1px solid var(--krum-border)" }}
+          >
+            <p
+              className="krum-serif italic text-base sm:text-lg flex flex-wrap items-center justify-center gap-2 max-w-xl"
+              style={{ color: "var(--krum-muted)" }}
+            >
+              <strong
+                className="not-italic font-sans text-xs font-bold inline-flex items-center"
                 style={{ color: "var(--krum-ink)" }}
               >
-                {t("landing_title_prefix")}
-                <span className="krum-serif italic font-normal">
-                  {t("landing_title_serif")}
-                </span>
-              </h1>
-
-              <p
-                className="krum-serif italic text-lg flex flex-wrap items-center gap-2"
-                style={{ color: "var(--krum-muted)" }}
-              >
-                <strong
-                  className="not-italic font-sans text-sm font-bold inline-flex items-center"
+                <span>/</span>
+                <KrumWordmark
+                  className="not-italic text-xs"
                   style={{ color: "var(--krum-ink)" }}
-                >
-                  <span>/</span>
-                  <KrumWordmark
-                    className="not-italic text-sm"
-                    style={{ color: "var(--krum-ink)" }}
-                  />
-                  <span>/</span>
-                </strong>
-                <span>({t("dict_pos")})</span>
-                <span>— {t("dict_meaning")}</span>
-              </p>
-            </div>
-
-            <p
-              className="text-base leading-relaxed max-w-xl"
-              style={{ color: "var(--krum-muted)" }}
-            >
-              {t("landing_desc")}
+                />
+                <span>/</span>
+              </strong>
+              <span>({t("dict_pos")})</span>
+              <span>— {t("dict_meaning")}</span>
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                to="/app"
-                className="krum-btn-primary px-6 py-3.5 text-sm inline-flex items-center gap-1.5 no-underline"
-              >
-                <span>{t("landing_cta_prefix")}</span>
-                <KrumWordmark className="text-sm" />
-                <span>{t("landing_cta_suffix")}</span>
-                <ArrowRight className="size-4 ml-0.5" />
-              </Link>
-            </div>
-          </div>
-
-          {/* Sample Sunlit Ceramic Recap Preview */}
-          <div className="w-full max-w-sm mx-auto flex flex-col gap-2.5">
-            <ShareRecapCard
-              bill={SAMPLE_BILL}
-              split={SAMPLE_SPLIT}
-              showBrandHeader
-            />
-            <p
-              className="text-center text-xs font-medium"
-              style={{ color: "var(--krum-muted)" }}
+            <h2
+              className="krum-landing-h2 font-extrabold"
+              style={{ color: "var(--krum-ink)" }}
             >
-              {t("landing_preview_caption")}
-            </p>
-          </div>
-        </div>
-
-        {/* Value Props */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-16">
-          {features.map(({ icon: Icon, title, desc }) => (
-            <div key={title} className="krum-card p-5 flex flex-col gap-2.5">
-              <span
-                className="w-10 h-10 rounded-2xl inline-flex items-center justify-center"
-                style={{
-                  background: "var(--krum-accent-soft)",
-                  color: "var(--krum-accent)",
-                }}
-              >
-                <Icon className="size-5" />
+              {t("closing_title_prefix")}{" "}
+              <span className="krum-serif italic font-normal inline-flex items-center gap-1.5 flex-wrap justify-center">
+                <span>{t("closing_title_serif_prefix")}</span>
+                <KrumWordmark
+                  withMark
+                  markSize={22}
+                  className="not-italic font-sans text-[0.72em]"
+                  style={{ color: "var(--krum-ink)" }}
+                />
+                <span>{t("closing_title_serif_suffix")}</span>
               </span>
-              <h2 className="text-sm font-extrabold tracking-tight">{title}</h2>
-              <p
-                className="text-xs leading-relaxed"
-                style={{ color: "var(--krum-muted)" }}
-              >
-                {desc}
-              </p>
-            </div>
-          ))}
-        </div>
+            </h2>
+
+            <Link
+              to="/app"
+              className="krum-btn-primary px-7 py-3.5 text-sm inline-flex items-center gap-1.5 no-underline mt-2"
+            >
+              <span>{t("landing_cta_prefix")}</span>
+              <KrumWordmark className="text-sm" />
+              <span>{t("landing_cta_suffix")}</span>
+              <ArrowRight className="size-4 ml-0.5" />
+            </Link>
+          </div>
+        </section>
       </main>
 
-      {/* Footer */}
+      {/* Minimal Footer */}
       <footer
         className="w-full max-w-6xl mx-auto px-5 sm:px-8 py-6 flex flex-wrap items-center justify-between gap-2 text-xs"
         style={{
