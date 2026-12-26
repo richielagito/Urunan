@@ -161,7 +161,8 @@ export function GET(request: Request): Response {
   const totalText = formatRupiah(split.totalReceiptCost);
   const title = `${billTitle} · ${totalText}`;
 
-  const topSplits = bill.participants
+  const topSplits = [...bill.participants]
+    .sort((a, b) => (split.individualTotals[b.id] ?? 0) - (split.individualTotals[a.id] ?? 0))
     .slice(0, 3)
     .map((p) => `${p.name} ${formatRupiah(split.individualTotals[p.id] ?? 0)}`)
     .join(", ");

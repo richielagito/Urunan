@@ -134,6 +134,14 @@ const resources = {
       scan_modal_success_title: "Struk Berhasil Dibaca",
       scan_modal_error_title: "Gagal Memindai Struk",
       scan_modal_hint: "Sebentar ya, AI lagi baca menu, pajak & servis...",
+      scan_compact_busy: "Memindai...",
+      scan_region_label: "Status pemindaian struk",
+      scan_toast_title: "Memindai struk…",
+      scan_toast_nonblocking: "Kamu tetap bisa lanjut edit",
+      scan_elapsed_sec: "{{sec}} dtk",
+      scan_cancel_aria: "Batalkan pemindaian",
+      scan_cancelled: "Pemindaian struk dibatalkan.",
+      scan_dismiss_aria: "Tutup notifikasi",
 
       // Items tab
       add_item_title: "Tambah Item",
@@ -442,6 +450,14 @@ const resources = {
       scan_modal_success_title: "Receipt Scanned",
       scan_modal_error_title: "Couldn't Read Receipt",
       scan_modal_hint: "Hang tight, AI is reading items, tax & service...",
+      scan_compact_busy: "Scanning...",
+      scan_region_label: "Receipt scan status",
+      scan_toast_title: "Scanning receipt…",
+      scan_toast_nonblocking: "You can keep editing freely",
+      scan_elapsed_sec: "{{sec}}s",
+      scan_cancel_aria: "Cancel scan",
+      scan_cancelled: "Receipt scan cancelled.",
+      scan_dismiss_aria: "Dismiss notification",
 
       // Items tab
       add_item_title: "Add Item",

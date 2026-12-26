@@ -16,6 +16,20 @@ interface OgNode {
   };
 }
 
+interface DensityProfile {
+  rowGap: number;
+  padV: number;
+  padH: number;
+  innerGap: number;
+  avatarSize: number;
+  avatarFont: number;
+  nameFont: number;
+  amountFont: number;
+  badgeFont: number;
+  barHeight: number;
+  cardRadius: number;
+}
+
 function el(
   type: string,
   style: StyleRecord,
@@ -34,7 +48,7 @@ function svgEl(type: string, props: Record<string, unknown>): OgNode {
   return { type, props };
 }
 
-function buildBrandMark(size = 44): OgNode {
+function buildBrandMark(size = 46): OgNode {
   return svgEl("svg", {
     width: size,
     height: size,
@@ -51,12 +65,92 @@ function buildBrandMark(size = 44): OgNode {
 function truncateText(text: string, maxLen: number): string {
   const clean = text.trim();
   if (clean.length <= maxLen) return clean;
-  return `${clean.slice(0, maxLen - 1).trimEnd()}…`;
+  return `${clean.slice(0, Math.max(1, maxLen - 1)).trimEnd()}…`;
 }
 
 function getInitial(name: string): string {
   const trimmed = name.trim();
   return trimmed ? trimmed.charAt(0).toUpperCase() : "?";
+}
+
+function getDensityProfile(totalParticipants: number): DensityProfile {
+  if (totalParticipants <= 3) {
+    return {
+      rowGap: 14,
+      padV: 16,
+      padH: 20,
+      innerGap: 8,
+      avatarSize: 44,
+      avatarFont: 21,
+      nameFont: 28,
+      amountFont: 28,
+      badgeFont: 15,
+      barHeight: 9,
+      cardRadius: 20,
+    };
+  }
+  if (totalParticipants === 4) {
+    return {
+      rowGap: 12,
+      padV: 13,
+      padH: 18,
+      innerGap: 7,
+      avatarSize: 40,
+      avatarFont: 19,
+      nameFont: 26,
+      amountFont: 26,
+      badgeFont: 14,
+      barHeight: 8,
+      cardRadius: 18,
+    };
+  }
+  if (totalParticipants === 5) {
+    return {
+      rowGap: 9,
+      padV: 10,
+      padH: 16,
+      innerGap: 6,
+      avatarSize: 36,
+      avatarFont: 17,
+      nameFont: 24,
+      amountFont: 24,
+      badgeFont: 13,
+      barHeight: 7,
+      cardRadius: 16,
+    };
+  }
+  return {
+    rowGap: 10,
+    padV: 11,
+    padH: 18,
+    innerGap: 6,
+    avatarSize: 38,
+    avatarFont: 18,
+    nameFont: 25,
+    amountFont: 25,
+    badgeFont: 14,
+    barHeight: 7,
+    cardRadius: 17,
+  };
+}
+
+function getTitleFontSize(titleLen: number): number {
+  if (titleLen <= 18) return 44;
+  if (titleLen <= 26) return 38;
+  return 34;
+}
+
+function getTotalFontSize(totalLen: number): number {
+  if (totalLen <= 10) return 68;
+  if (totalLen <= 12) return 60;
+  return 50;
+}
+
+function getMaxNameLength(amountLen: number, isPayer: boolean): number {
+  if (amountLen >= 11) {
+    return isPayer ? 10 : 13;
+  }
+  return isPayer ? 12 : 16;
 }
 
 function buildFallbackCard(): OgNode {
@@ -74,8 +168,8 @@ function buildFallbackCard(): OgNode {
     el(
       "div",
       {
-        width: 1120,
-        height: 550,
+        width: 1148,
+        height: 578,
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -83,8 +177,7 @@ function buildFallbackCard(): OgNode {
         backgroundColor: "#FFFFFF",
         border: "2px solid #E7E5DF",
         borderRadius: "32px",
-        padding: "48px",
-        gap: "20px",
+        gap: "22px",
       },
       [
         el(
@@ -92,14 +185,14 @@ function buildFallbackCard(): OgNode {
           {
             display: "flex",
             alignItems: "center",
-            gap: "14px",
+            gap: "16px",
           },
           [
-            buildBrandMark(54),
+            buildBrandMark(60),
             el(
               "span",
               {
-                fontSize: "48px",
+                fontSize: "52px",
                 fontWeight: 800,
                 color: "#1A1A1A",
                 letterSpacing: "-0.04em",
@@ -111,19 +204,25 @@ function buildFallbackCard(): OgNode {
         el(
           "div",
           {
-            fontSize: "34px",
-            fontWeight: 700,
+            fontSize: "42px",
+            fontWeight: 800,
             color: "#1A1A1A",
             textAlign: "center",
+            marginLeft: "48px",
+            marginRight: "48px",
+            letterSpacing: "-0.02em",
           },
           "Makan bareng seru, split bill-nya juga."
         ),
         el(
           "div",
           {
-            fontSize: "20px",
-            color: "#6D6C67",
+            fontSize: "24px",
+            fontWeight: 600,
+            color: "#5C5B56",
             textAlign: "center",
+            marginLeft: "48px",
+            marginRight: "48px",
           },
           "Gratis · Tanpa akun · Langsung di browser"
         ),
@@ -142,21 +241,16 @@ function buildBillCard(code: string): OgNode {
   }
 
   const split = calculateSplit(bill);
-  const billTitle = truncateText(bill.billName || "Rekap Patungan", 34);
+  const billTitle = truncateText(bill.billName || "Rekap Patungan", 32);
   const totalFormatted = formatRupiah(split.totalReceiptCost);
   const countPill = `${bill.participants.length} teman · ${bill.items.length} menu`;
 
   const parsedPayment = parsePaymentNote(bill.paymentNote);
   const bankLabel = parsedPayment.providerLabel ?? parsedPayment.customProviderLabel;
-  const paymentDetail = parsedPayment.hasAccountNumber && parsedPayment.accountDisplay
-    ? [
-        bankLabel,
-        parsedPayment.accountDisplay,
-        parsedPayment.accountHolder ? `a.n. ${truncateText(parsedPayment.accountHolder, 20)}` : "",
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : truncateText(bill.paymentNote.trim(), 34);
+  const paymentDetail =
+    parsedPayment.hasAccountNumber && parsedPayment.accountDisplay
+      ? `${bankLabel ? `${bankLabel} · ` : ""}${truncateText(parsedPayment.accountDisplay, 22)}`
+      : truncateText(bill.paymentNote.trim(), 28);
 
   const sortedParticipants = [...bill.participants].sort(
     (a, b) => (split.individualTotals[b.id] ?? 0) - (split.individualTotals[a.id] ?? 0)
@@ -165,25 +259,30 @@ function buildBillCard(code: string): OgNode {
     1,
     ...sortedParticipants.map((p) => split.individualTotals[p.id] ?? 0)
   );
+
+  const density = getDensityProfile(sortedParticipants.length);
   const showOverflowRow = sortedParticipants.length > 5;
   const visibleParticipants = showOverflowRow
     ? sortedParticipants.slice(0, 4)
     : sortedParticipants.slice(0, 5);
-  const remainingCount = sortedParticipants.length - visibleParticipants.length;
+  const remainingParticipants = showOverflowRow ? sortedParticipants.slice(4) : [];
+  const remainingCount = remainingParticipants.length;
 
   const rightRows: ChildNode[] = visibleParticipants.map((p) => {
     const amount = split.individualTotals[p.id] ?? 0;
+    const amountText = formatRupiah(amount);
     const pct = Math.max(6, Math.min(100, Math.round((amount / maxAmount) * 100)));
     const isPayer = split.payer?.id === p.id;
+    const maxNameLen = getMaxNameLength(amountText.length, isPayer);
 
     return el(
       "div",
       {
         display: "flex",
         flexDirection: "column",
-        gap: "8px",
-        padding: "12px 16px",
-        borderRadius: "18px",
+        gap: `${density.innerGap}px`,
+        padding: `${density.padV}px ${density.padH}px`,
+        borderRadius: `${density.cardRadius}px`,
         backgroundColor: "#FAF9F6",
         border: "1.5px solid #ECEAE3",
       },
@@ -208,38 +307,42 @@ function buildBillCard(code: string): OgNode {
                 el(
                   "div",
                   {
-                    width: "36px",
-                    height: "36px",
-                    borderRadius: "18px",
+                    width: `${density.avatarSize}px`,
+                    height: `${density.avatarSize}px`,
+                    borderRadius: `${Math.round(density.avatarSize / 2)}px`,
                     backgroundColor: p.color || "#E85D3F",
                     color: "#FFFFFF",
-                    fontSize: "17px",
-                    fontWeight: 700,
+                    fontSize: `${density.avatarFont}px`,
+                    fontWeight: 800,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
+                    flexShrink: 0,
                   },
                   getInitial(p.name)
                 ),
                 el(
                   "span",
                   {
-                    fontSize: "22px",
+                    fontSize: `${density.nameFont}px`,
                     fontWeight: 700,
                     color: "#1A1A1A",
+                    whiteSpace: "nowrap",
                   },
-                  truncateText(p.name, 16)
+                  truncateText(p.name, maxNameLen)
                 ),
                 isPayer
                   ? el(
                       "span",
                       {
-                        fontSize: "13px",
-                        fontWeight: 700,
+                        fontSize: `${density.badgeFont}px`,
+                        fontWeight: 800,
                         color: "#1F6E4E",
                         backgroundColor: "#E9F6F0",
                         padding: "3px 10px",
                         borderRadius: "999px",
+                        whiteSpace: "nowrap",
+                        flexShrink: 0,
                       },
                       "Nalangin"
                     )
@@ -249,11 +352,13 @@ function buildBillCard(code: string): OgNode {
             el(
               "span",
               {
-                fontSize: "22px",
+                fontSize: `${density.amountFont}px`,
                 fontWeight: 800,
                 color: "#1A1A1A",
+                whiteSpace: "nowrap",
+                flexShrink: 0,
               },
-              formatRupiah(amount)
+              amountText
             ),
           ]
         ),
@@ -262,14 +367,14 @@ function buildBillCard(code: string): OgNode {
           {
             display: "flex",
             width: "100%",
-            height: "7px",
+            height: `${density.barHeight}px`,
             borderRadius: "999px",
             backgroundColor: "#ECEAE3",
             overflow: "hidden",
           },
           el("div", {
             width: `${pct}%`,
-            height: "7px",
+            height: `${density.barHeight}px`,
             borderRadius: "999px",
             backgroundColor: p.color || "#E85D3F",
           })
@@ -279,6 +384,28 @@ function buildBillCard(code: string): OgNode {
   });
 
   if (showOverflowRow && remainingCount > 0) {
+    const miniAvatars = remainingParticipants.slice(0, 3).map((p, idx) =>
+      el(
+        "div",
+        {
+          width: "28px",
+          height: "28px",
+          borderRadius: "14px",
+          backgroundColor: p.color || "#6D6C67",
+          color: "#FFFFFF",
+          fontSize: "13px",
+          fontWeight: 800,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          border: "2px solid #F1EFEA",
+          marginLeft: idx === 0 ? "0px" : "-8px",
+          flexShrink: 0,
+        },
+        getInitial(p.name)
+      )
+    );
+
     rightRows.push(
       el(
         "div",
@@ -286,14 +413,32 @@ function buildBillCard(code: string): OgNode {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          padding: "12px 16px",
+          gap: "12px",
+          padding: "12px 18px",
           borderRadius: "16px",
           backgroundColor: "#F1EFEA",
-          color: "#54534E",
-          fontSize: "17px",
-          fontWeight: 700,
         },
-        `+${remainingCount} teman lainnya · Tap untuk rincian`
+        [
+          el(
+            "div",
+            {
+              display: "flex",
+              alignItems: "center",
+              flexShrink: 0,
+            },
+            miniAvatars
+          ),
+          el(
+            "span",
+            {
+              color: "#1A1A1A",
+              fontSize: "21px",
+              fontWeight: 700,
+              whiteSpace: "nowrap",
+            },
+            `+${remainingCount} teman lainnya · Tap untuk rincian`
+          ),
+        ]
       )
     );
   }
@@ -310,9 +455,9 @@ function buildBillCard(code: string): OgNode {
           padding: "24px",
           borderRadius: "20px",
           backgroundColor: "#F1EFEA",
-          color: "#6D6C67",
-          fontSize: "20px",
-          fontWeight: 600,
+          color: "#5C5B56",
+          fontSize: "24px",
+          fontWeight: 700,
         },
         "Belum ada peserta di tagihan ini"
       )
@@ -333,8 +478,8 @@ function buildBillCard(code: string): OgNode {
     el(
       "div",
       {
-        width: 1120,
-        height: 550,
+        width: 1148,
+        height: 578,
         display: "flex",
         flexDirection: "column",
         backgroundColor: "#FFFFFF",
@@ -342,17 +487,17 @@ function buildBillCard(code: string): OgNode {
         borderRadius: "32px",
       },
       [
-        // Header bar
+        // Header bar (exact 1076px wide, 90px tall incl. marginTop)
         el(
           "div",
           {
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            marginTop: "32px",
-            marginLeft: "40px",
-            marginRight: "40px",
-            paddingBottom: "22px",
+            marginTop: "24px",
+            marginLeft: "36px",
+            marginRight: "36px",
+            paddingBottom: "18px",
             borderBottom: "2px solid #F1EFEA",
           },
           [
@@ -364,11 +509,11 @@ function buildBillCard(code: string): OgNode {
                 gap: "12px",
               },
               [
-                buildBrandMark(40),
+                buildBrandMark(46),
                 el(
                   "span",
                   {
-                    fontSize: "30px",
+                    fontSize: "36px",
                     fontWeight: 800,
                     color: "#1A1A1A",
                     letterSpacing: "-0.03em",
@@ -382,41 +527,42 @@ function buildBillCard(code: string): OgNode {
               {
                 display: "flex",
                 alignItems: "center",
-                padding: "8px 18px",
+                padding: "8px 20px",
                 borderRadius: "999px",
                 backgroundColor: "#F1EFEA",
-                color: "#54534E",
-                fontSize: "17px",
+                color: "#44433E",
+                fontSize: "22px",
                 fontWeight: 700,
+                whiteSpace: "nowrap",
               },
               countPill
             ),
           ]
         ),
 
-        // Main 2-column content
+        // Main 2-column content (exact 1076 x 438)
         el(
           "div",
           {
             display: "flex",
             flexDirection: "row",
-            marginTop: "28px",
-            marginLeft: "40px",
-            marginRight: "40px",
-            marginBottom: "36px",
-            height: 390,
+            marginTop: "24px",
+            marginLeft: "36px",
+            marginRight: "36px",
+            marginBottom: "26px",
+            height: 438,
           },
           [
-            // Left summary column
+            // Left summary column (472px + 28px marginRight = 500px)
             el(
               "div",
               {
-                width: 420,
-                height: 390,
+                width: 472,
+                height: 438,
                 display: "flex",
                 flexDirection: "column",
                 justifyContent: "space-between",
-                marginRight: "32px",
+                marginRight: "28px",
               },
               [
                 el(
@@ -424,37 +570,39 @@ function buildBillCard(code: string): OgNode {
                   {
                     display: "flex",
                     flexDirection: "column",
-                    gap: "10px",
+                    gap: "12px",
                   },
                   [
                     el(
                       "span",
                       {
-                        fontSize: "15px",
-                        fontWeight: 700,
+                        fontSize: "19px",
+                        fontWeight: 800,
                         color: "#E85D3F",
-                        letterSpacing: "0.14em",
+                        letterSpacing: "0.13em",
                       },
                       "TOTAL TAGIHAN"
                     ),
                     el(
                       "div",
                       {
-                        fontSize: "34px",
+                        fontSize: `${getTitleFontSize(billTitle.length)}px`,
                         fontWeight: 800,
                         color: "#1A1A1A",
-                        lineHeight: 1.15,
+                        lineHeight: 1.13,
+                        letterSpacing: "-0.02em",
                       },
                       billTitle
                     ),
                     el(
                       "div",
                       {
-                        fontSize: "52px",
+                        fontSize: `${getTotalFontSize(totalFormatted.length)}px`,
                         fontWeight: 800,
                         color: "#1A1A1A",
-                        marginTop: "6px",
-                        letterSpacing: "-0.03em",
+                        marginTop: "8px",
+                        letterSpacing: "-0.035em",
+                        whiteSpace: "nowrap",
                       },
                       totalFormatted
                     ),
@@ -468,17 +616,17 @@ function buildBillCard(code: string): OgNode {
                         display: "flex",
                         flexDirection: "column",
                         gap: "6px",
-                        padding: "16px 20px",
-                        borderRadius: "20px",
+                        padding: "18px 22px",
+                        borderRadius: "22px",
                         backgroundColor: "#F1EFEA",
                       },
                       [
                         el(
                           "span",
                           {
-                            fontSize: "14px",
+                            fontSize: "18px",
                             fontWeight: 700,
-                            color: "#6D6C67",
+                            color: "#5C5B56",
                           },
                           `Transfer ke ${truncateText(split.payer.name, 20)}`
                         ),
@@ -486,9 +634,10 @@ function buildBillCard(code: string): OgNode {
                           ? el(
                               "span",
                               {
-                                fontSize: "19px",
-                                fontWeight: 700,
+                                fontSize: "24px",
+                                fontWeight: 800,
                                 color: "#1A1A1A",
+                                whiteSpace: "nowrap",
                               },
                               paymentDetail
                             )
@@ -499,11 +648,11 @@ function buildBillCard(code: string): OgNode {
                       "div",
                       {
                         display: "flex",
-                        padding: "12px 18px",
-                        borderRadius: "16px",
+                        padding: "16px 20px",
+                        borderRadius: "18px",
                         backgroundColor: "#FDECE7",
                         color: "#BE3E22",
-                        fontSize: "16px",
+                        fontSize: "20px",
                         fontWeight: 700,
                       },
                       "Tap link untuk lihat rincian"
@@ -511,24 +660,24 @@ function buildBillCard(code: string): OgNode {
               ]
             ),
 
-            // Dashed divider
+            // Dashed vertical divider (2px)
             el("div", {
               width: 2,
-              height: 390,
-              borderLeft: "2px dashed #E7E5DF",
+              height: 438,
+              borderLeft: "2px dashed #E2DFD7",
             }),
 
-            // Right participant breakdown
+            // Right participant breakdown (28px marginLeft + 546px = 574px)
             el(
               "div",
               {
-                width: 550,
-                height: 390,
+                width: 546,
+                height: 438,
                 display: "flex",
                 flexDirection: "column",
                 justifyContent: "center",
-                marginLeft: "32px",
-                gap: "12px",
+                marginLeft: "28px",
+                gap: `${density.rowGap}px`,
               },
               rightRows
             ),

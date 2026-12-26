@@ -56,9 +56,17 @@ function fileToBase64(source: File | Blob): Promise<{ mimeType: string; base64Da
  * Applies client-side image preprocessing before sending to improve OCR accuracy.
  * Returns parsed items along with detected tax, service charge, discount, other fees, and bill name.
  */
-export async function parseReceiptWithGemini(file: File, apiKey: string): Promise<GeminiReceiptResult> {
+export async function parseReceiptWithGemini(
+  file: File,
+  apiKey: string,
+  signal?: AbortSignal
+): Promise<GeminiReceiptResult> {
   if (!apiKey) {
     throw new Error("Gemini API Key is required. Please set it in Settings.");
+  }
+
+  if (signal?.aborted) {
+    throw new DOMException("Scan cancelled", "AbortError");
   }
 
   // 1. Preprocess image for better OCR accuracy
@@ -71,8 +79,16 @@ export async function parseReceiptWithGemini(file: File, apiKey: string): Promis
     processedImage = file;
   }
 
+  if (signal?.aborted) {
+    throw new DOMException("Scan cancelled", "AbortError");
+  }
+
   // 2. Convert to base64 inline data
   const { mimeType, base64Data } = await fileToBase64(processedImage);
+
+  if (signal?.aborted) {
+    throw new DOMException("Scan cancelled", "AbortError");
+  }
 
   // 3. Prepare the endpoint
   const modelName = "gemini-3-flash-preview";
@@ -238,7 +254,8 @@ export async function parseReceiptWithGemini(file: File, apiKey: string): Promis
     headers: {
       "Content-Type": "application/json"
     },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
+    signal
   });
 
   if (!response.ok) {

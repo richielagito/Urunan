@@ -680,43 +680,92 @@
     overscroll-behavior: contain;
   }
 
-  /* Receipt scanner shimmer & modal laser */
-  @keyframes krumShimmer {
+  /* Non-blocking floating receipt scan toast */
+  .krum-scan-toast-region {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 75;
+  }
+
+  .krum-scan-toast {
+    position: fixed;
+    inset: auto 20px 20px auto;
+    margin: 0;
+    padding: 0;
+    width: min(372px, calc(100vw - 24px));
+    color: var(--krum-ink);
+    pointer-events: auto;
+    z-index: 75;
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+      opacity 180ms ease,
+      transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      display 180ms ease,
+      overlay 180ms ease;
+    transition-behavior: allow-discrete;
+  }
+
+  .krum-scan-toast[popover] {
+    border: 1px solid var(--krum-border);
+    background: var(--krum-surface);
+  }
+
+  .krum-scan-toast[popover]:is(:popover-open, .\:popover-open) {
+    display: block;
+  }
+
+  @starting-style {
+    .krum-scan-toast {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+
+  @keyframes krumScanMiniLaser {
     0% {
-      transform: translateY(-100%);
+      transform: translateY(2px);
+    }
+    50% {
+      transform: translateY(46px);
     }
     100% {
-      transform: translateY(100%);
+      transform: translateY(2px);
     }
   }
 
-  .krum-scan-shimmer {
-    animation: krumShimmer 1.6s linear infinite;
-  }
-
-  .krum-scan-modal-laser {
+  .krum-scan-mini-laser {
     position: absolute;
     left: 0;
     right: 0;
     top: 0;
-    height: 36px;
-    pointer-events: none;
-    transform: translateY(60px);
-  }
-
-  .krum-scan-modal-laser-wash {
-    height: 34px;
-    background: linear-gradient(
-      to top,
-      color-mix(in srgb, var(--krum-accent) 34%, transparent),
-      transparent
-    );
-  }
-
-  .krum-scan-modal-laser-line {
-    height: 2.5px;
+    height: 2px;
     background: linear-gradient(90deg, transparent, var(--krum-accent), transparent);
-    box-shadow: 0 0 10px color-mix(in srgb, var(--krum-accent) 60%, transparent);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--krum-accent) 70%, transparent);
+    pointer-events: none;
+    animation: krumScanMiniLaser 1.6s ease-in-out infinite;
+  }
+
+  @media (max-width: 899px) {
+    .krum-scan-toast {
+      inset: auto 12px 76px 12px;
+      width: auto;
+      max-width: 400px;
+      margin: 0 auto;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .krum-scan-toast {
+      transition: none;
+      transform: none;
+    }
+
+    .krum-scan-mini-laser {
+      animation: none;
+      transform: translateY(24px);
+    }
   }
 
   /* Toast */

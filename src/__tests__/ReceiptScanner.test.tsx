@@ -11,9 +11,7 @@ vi.mock("@/lib/gemini", () => ({
   parseReceiptWithGemini: (...args: unknown[]) => mockParseReceiptWithGemini(...args),
 }));
 
-describe("ReceiptScanner modal loading UI", () => {
-  const origShowModal = HTMLDialogElement.prototype.showModal;
-  const origClose = HTMLDialogElement.prototype.close;
+describe("ReceiptScanner non-blocking toast UI", () => {
   const origCreateObjectURL = URL.createObjectURL;
   const origRevokeObjectURL = URL.revokeObjectURL;
 
@@ -22,24 +20,16 @@ describe("ReceiptScanner modal loading UI", () => {
     setAppLanguage("id");
     mockParseReceiptWithGemini.mockReset();
 
-    HTMLDialogElement.prototype.showModal = function showModal() {
-      this.setAttribute("open", "");
-    };
-    HTMLDialogElement.prototype.close = function close() {
-      this.removeAttribute("open");
-    };
     URL.createObjectURL = vi.fn(() => "blob:mock-receipt");
     URL.revokeObjectURL = vi.fn();
   });
 
   afterEach(() => {
-    HTMLDialogElement.prototype.showModal = origShowModal;
-    HTMLDialogElement.prototype.close = origClose;
     URL.createObjectURL = origCreateObjectURL;
     URL.revokeObjectURL = origRevokeObjectURL;
   });
 
-  it("keeps the compact Scan button in place and opens a native modal dialog while scanning", async () => {
+  it("shows a non-blocking popover toast without rendering a modal dialog and updates compact trigger", async () => {
     let resolveScan!: (value: unknown) => void;
     mockParseReceiptWithGemini.mockImplementation(
       () => new Promise((resolve) => { resolveScan = resolve; })
@@ -65,25 +55,86 @@ describe("ReceiptScanner modal loading UI", () => {
     const file = new File(["img"], "struk.jpg", { type: "image/jpeg" });
     fireEvent.change(input, { target: { files: [file] } });
 
-    // Compact button stays visible and never expands inline
-    expect(screen.getByText("Scan")).toBeInTheDocument();
+    // No blocking dialog anywhere
+    expect(document.querySelector("dialog")).toBeNull();
 
-    const dialog = document.querySelector("dialog.krum-dialog") as HTMLDialogElement;
-    expect(dialog).not.toBeNull();
-    expect(dialog).toHaveAttribute("open");
-    expect(dialog).not.toHaveAttribute("role");
-    expect(dialog).not.toHaveAttribute("aria-modal");
-    expect(screen.getByText("Memindai Struk")).toBeInTheDocument();
+    // Compact trigger remains in place with busy state
+    const busyLabel = screen.getByText("Memindai...").closest("label");
+    expect(busyLabel).toHaveAttribute("aria-busy", "true");
+
+    // Non-blocking toast renders in portal region with manual popover
+    const region = screen.getByRole("region", { name: "Status pemindaian struk" });
+    expect(region).toBeInTheDocument();
+    const toast = region.querySelector(".krum-scan-toast");
+    expect(toast).not.toBeNull();
+    expect(toast).toHaveAttribute("popover", "manual");
+    expect(screen.getByText("Memindai struk…")).toBeInTheDocument();
+    expect(screen.getByText("Kamu tetap bisa lanjut edit")).toBeInTheDocument();
     expect(screen.getByAltText("Receipt preview")).toHaveAttribute("src", "blob:mock-receipt");
 
-    resolveScan({ items: [], tax: 0, serviceCharge: 0, discount: 0, otherFees: [], billName: "" });
-
-    await waitFor(() => {
-      expect(dialog).not.toHaveAttribute("open");
+    resolveScan({
+      items: [{ name: "Bakmi Ayam", price: 35000, quantity: 1 }],
+      tax: 0,
+      serviceCharge: 0,
+      discount: 0,
+      otherFees: [],
+      billName: "",
     });
+
+    expect(await screen.findByText("Struk Berhasil Dibaca")).toBeInTheDocument();
+    expect(onParsedItems).toHaveBeenCalledTimes(1);
+    expect(document.querySelector("dialog")).toBeNull();
   });
 
-  it("shows scan errors inside the modal dialog and dismisses cleanly", async () => {
+  it("cancels an in-flight scan via AbortSignal without showing an error toast", async () => {
+    let capturedSignal: AbortSignal | undefined;
+    mockParseReceiptWithGemini.mockImplementation(
+      (_file: File, _key: string, signal?: AbortSignal) =>
+        new Promise((_resolve, reject) => {
+          capturedSignal = signal;
+          signal?.addEventListener("abort", () => {
+            reject(new DOMException("Scan cancelled", "AbortError"));
+          });
+        })
+    );
+
+    const onNotify = vi.fn();
+    render(
+      <ReceiptScanner
+        compact
+        geminiApiKey="test-key"
+        billName=""
+        onRequireSettings={vi.fn()}
+        onParsedItems={vi.fn()}
+        onTaxDetected={vi.fn()}
+        onServiceDetected={vi.fn()}
+        onDiscountDetected={vi.fn()}
+        onOtherFeesDetected={vi.fn()}
+        onBillNameDetected={vi.fn()}
+        onNotify={onNotify}
+      />
+    );
+
+    const input = screen.getByLabelText(/Pilih foto struk/i);
+    const file = new File(["img"], "struk.jpg", { type: "image/jpeg" });
+    fireEvent.change(input, { target: { files: [file] } });
+
+    expect(await screen.findByText("Memindai struk…")).toBeInTheDocument();
+    expect(capturedSignal).toBeDefined();
+    expect(capturedSignal?.aborted).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Batalkan pemindaian" }));
+
+    await waitFor(() => {
+      expect(capturedSignal?.aborted).toBe(true);
+      expect(screen.queryByText("Memindai struk…")).not.toBeInTheDocument();
+      expect(screen.queryByText("Gagal Memindai Struk")).not.toBeInTheDocument();
+    });
+    expect(onNotify).toHaveBeenCalledWith("Pemindaian struk dibatalkan.");
+    expect(screen.getByText("Scan")).toBeInTheDocument();
+  });
+
+  it("shows scan errors in the non-blocking toast and dismisses cleanly", async () => {
     mockParseReceiptWithGemini.mockRejectedValue(new Error("API quota exceeded"));
 
     render(
@@ -105,15 +156,14 @@ describe("ReceiptScanner modal loading UI", () => {
     const file = new File(["img"], "struk.jpg", { type: "image/jpeg" });
     fireEvent.change(input, { target: { files: [file] } });
 
+    expect(document.querySelector("dialog")).toBeNull();
     expect(await screen.findByText("Gagal Memindai Struk")).toBeInTheDocument();
-    expect(screen.getByText("API quota exceeded")).toBeInTheDocument();
+    const toast = document.querySelector(".krum-scan-toast");
+    expect(toast?.textContent).toContain("API quota exceeded");
 
-    const dialog = document.querySelector("dialog.krum-dialog") as HTMLDialogElement;
-    expect(dialog).toHaveAttribute("open");
-
-    fireEvent.click(screen.getByRole("button", { name: /Tutup dialog/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Tutup notifikasi" }));
     await waitFor(() => {
-      expect(dialog).not.toHaveAttribute("open");
+      expect(screen.queryByText("Gagal Memindai Struk")).not.toBeInTheDocument();
     });
   });
 });
