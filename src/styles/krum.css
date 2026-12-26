@@ -669,12 +669,18 @@
     overflow: visible;
   }
 
+  dialog.krum-dialog:modal {
+    overscroll-behavior: contain;
+  }
+
   dialog.krum-dialog::backdrop {
     background-color: rgba(26, 24, 21, 0.42);
     backdrop-filter: blur(4px);
+    overflow: hidden;
+    overscroll-behavior: contain;
   }
 
-  /* Receipt scanner shimmer */
+  /* Receipt scanner shimmer & modal laser */
   @keyframes krumShimmer {
     0% {
       transform: translateY(-100%);
@@ -686,6 +692,31 @@
 
   .krum-scan-shimmer {
     animation: krumShimmer 1.6s linear infinite;
+  }
+
+  .krum-scan-modal-laser {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 36px;
+    pointer-events: none;
+    transform: translateY(60px);
+  }
+
+  .krum-scan-modal-laser-wash {
+    height: 34px;
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--krum-accent) 34%, transparent),
+      transparent
+    );
+  }
+
+  .krum-scan-modal-laser-line {
+    height: 2.5px;
+    background: linear-gradient(90deg, transparent, var(--krum-accent), transparent);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--krum-accent) 60%, transparent);
   }
 
   /* Toast */
@@ -853,6 +884,31 @@
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
+  }
+
+  @keyframes krumScanLaser {
+    0% {
+      transform: translateY(-36px);
+      opacity: 0;
+    }
+    10% {
+      opacity: 1;
+    }
+    50% {
+      transform: translateY(144px);
+      opacity: 1;
+    }
+    60% {
+      opacity: 0;
+    }
+    100% {
+      transform: translateY(-36px);
+      opacity: 0;
+    }
+  }
+
+  .krum-scan-modal-laser {
+    animation: krumScanLaser 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
 
   /* Stage 01: AI Receipt Scan */

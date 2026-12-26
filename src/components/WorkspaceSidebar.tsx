@@ -8,7 +8,7 @@ import type {
   SplitCalculation,
 } from "@/types/bill";
 import type { ParsedItem } from "@/lib/gemini";
-import { buildWhatsAppSummary } from "@/lib/format";
+import { buildShareTemplateText, buildFullShareMessage } from "@/lib/format";
 import { toJpeg } from "@/lib/html-to-image";
 import ItemsTab from "@/components/ItemsTab";
 import CrewTab from "@/components/CrewTab";
@@ -163,7 +163,7 @@ export default function WorkspaceSidebar({
   onNotify,
 }: WorkspaceSidebarProps) {
   const { t } = useTranslation();
-  const [isSharingImage, setIsSharingImage] = useState(false);
+  const [isDownloadingImage, setIsDownloadingImage] = useState(false);
 
   const captureRef = useRef<HTMLDivElement>(null);
   const itemsPanelRef = useRef<HTMLDivElement>(null);
@@ -229,14 +229,43 @@ export default function WorkspaceSidebar({
     [onNotify]
   );
 
-  const handleCopyWhatsApp = useCallback(() => {
-    const text = buildWhatsAppSummary(activeBill, split, {
+  const handleShareBill = useCallback(async () => {
+    const shareUrl = generateShareUrl();
+    const labels = {
       total: t("total_bill"),
       transferTo: t("transfer_to"),
-      badgeLabel: (key) => t(`badge_${key}`),
-    });
-    copyText(text, t("copied_wa"));
-  }, [activeBill, split, t, copyText]);
+      openDetailsPrompt: t("share_details_prompt"),
+      badgeLabel: (key: string) => t(`badge_${key}`),
+    };
+    const templateText = buildShareTemplateText(activeBill, split, labels);
+    const fullMessage = buildFullShareMessage(activeBill, split, shareUrl, labels);
+
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          title: activeBill.billName ? `krum — ${activeBill.billName}` : "krum",
+          text: `${templateText}\n`,
+          url: shareUrl,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") {
+          return;
+        }
+        // Fall through to WhatsApp Web + clipboard fallback
+      }
+    }
+
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(fullMessage).catch(() => {});
+    }
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(fullMessage)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+    onNotify(t("share_wa_opened_toast"));
+  }, [activeBill, split, generateShareUrl, onNotify, t]);
 
   const handleCopyLink = useCallback(() => {
     copyText(generateShareUrl(), t("copied_link"));
@@ -254,9 +283,9 @@ export default function WorkspaceSidebar({
     [copyText, t]
   );
 
-  const handleShareImage = useCallback(async () => {
+  const handleDownloadImage = useCallback(async () => {
     if (!captureRef.current) return;
-    setIsSharingImage(true);
+    setIsDownloadingImage(true);
 
     const slug = activeBill.billName
       ? activeBill.billName.toLowerCase().replace(/[^a-z0-9]+/g, "-")
@@ -280,33 +309,16 @@ export default function WorkspaceSidebar({
         pixelRatio: 2,
       });
 
-      const response = await fetch(dataUrl);
-      if (!response.ok) {
-        throw new Error(`Failed to read image data (${response.status})`);
-      }
-      const blob = await response.blob();
-      const file = new File([blob], filename, { type: "image/jpeg" });
-
-      if (
-        typeof navigator !== "undefined" &&
-        typeof navigator.canShare === "function" &&
-        navigator.canShare({ files: [file] })
-      ) {
-        await navigator.share({
-          files: [file],
-          title: activeBill.billName ? `Krum — ${activeBill.billName}` : "Krum Split",
-        });
-      } else {
-        const link = document.createElement("a");
-        link.download = filename;
-        link.href = dataUrl;
-        link.click();
-      }
+      const link = document.createElement("a");
+      link.download = filename;
+      link.href = dataUrl;
+      link.click();
+      onNotify(t("downloaded_image_toast"));
     } catch {
-      onNotify(t("qr_error"));
+      onNotify(t("download_image_error"));
     } finally {
       restoreImages?.();
-      setIsSharingImage(false);
+      setIsDownloadingImage(false);
     }
   }, [activeBill.billName, onNotify, t]);
 
@@ -442,10 +454,10 @@ export default function WorkspaceSidebar({
           <RecapTab
             bill={activeBill}
             split={split}
-            isSharingImage={isSharingImage}
+            isDownloadingImage={isDownloadingImage}
             isExpandedLayout={isExpandedLayout}
-            onShareImage={handleShareImage}
-            onCopyWhatsApp={handleCopyWhatsApp}
+            onShareBill={handleShareBill}
+            onDownloadImage={handleDownloadImage}
             onCopyLink={handleCopyLink}
             onOpenQrDialog={() => onSetShareDialogOpen(true)}
             onCopyPayment={handleCopyPayment}
@@ -457,11 +469,11 @@ export default function WorkspaceSidebar({
       <ShareDialog
         open={shareDialogOpen}
         shareUrl={shareUrl}
-        isSharingImage={isSharingImage}
+        isDownloadingImage={isDownloadingImage}
         onClose={() => onSetShareDialogOpen(false)}
         onCopyLink={handleCopyLink}
-        onCopyWhatsApp={handleCopyWhatsApp}
-        onShareImage={handleShareImage}
+        onShareBill={handleShareBill}
+        onDownloadImage={handleDownloadImage}
       />
 
       {/* Offscreen capture frame for high-DPI JPEG export */}

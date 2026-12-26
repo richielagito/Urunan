@@ -62,6 +62,11 @@ export default function PaymentInfoCard({
           <strong style={{ color: "var(--krum-ink)" }}>
             {payer.emoji} {payer.name}
           </strong>
+          {!parsed.provider && parsed.customProviderLabel && (
+            <span style={{ color: "var(--krum-muted)" }}>
+              {" "}· <strong style={{ color: "var(--krum-ink)" }}>{parsed.customProviderLabel}</strong>
+            </span>
+          )}
         </div>
 
         {parsed.hasAccountNumber && parsed.accountDisplay ? (

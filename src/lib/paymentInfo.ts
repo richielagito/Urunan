@@ -67,6 +67,40 @@ export const QUICK_BANK_CHIPS: ReadonlyArray<{
   { key: "qris", label: "QRIS" },
 ];
 
+export const BANK_PROVIDERS: ReadonlyArray<PaymentProviderKey> = [
+  "bca",
+  "mandiri",
+  "bri",
+  "bni",
+  "bsi",
+  "blu",
+  "cimb",
+  "permata",
+  "danamon",
+  "ocbc",
+  "jago",
+  "seabank",
+  "jenius",
+];
+
+export const EWALLET_PROVIDERS: ReadonlyArray<PaymentProviderKey> = [
+  "gopay",
+  "ovo",
+  "dana",
+  "shopeepay",
+  "linkaja",
+  "qris",
+];
+
+export type PaymentProviderChoice = PaymentProviderKey | "other" | "";
+
+export interface StructuredPaymentInput {
+  provider: PaymentProviderChoice;
+  customBankName: string;
+  accountNumber: string;
+  accountHolder: string;
+}
+
 const PROVIDER_BY_KEY = new Map<PaymentProviderKey, PaymentProviderMeta>(
   PAYMENT_PROVIDERS.map((p) => [p.key, p])
 );
@@ -80,6 +114,7 @@ export function getPaymentProviderMeta(
 export interface ParsedPaymentInfo {
   provider: PaymentProviderKey | null;
   providerLabel: string | null;
+  customProviderLabel: string | null;
   accountDisplay: string | null;
   accountDigits: string | null;
   accountHolder: string | null;
@@ -101,12 +136,114 @@ export function detectPaymentProvider(note: string): PaymentProviderMeta | null 
   return null;
 }
 
+export function formatAccountNumber(
+  raw: string,
+  provider: PaymentProviderChoice
+): string {
+  if (provider === "qris") {
+    return raw.trim();
+  }
+  const digits = raw.replace(/\D/g, "").slice(0, 24);
+  if (!digits) return "";
+  return digits.replace(/(\d{4})(?=\d)/g, "$1-");
+}
+
+function cleanAccountHolder(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^(?:a\.\s*n\.?|a\s*\/\s*n\.?|atas\s+nama)\s*[:.]?\s*/i, "")
+    .trim();
+}
+
+export function composePaymentNote(input: StructuredPaymentInput): string {
+  const bankLabel =
+    input.provider === "other"
+      ? input.customBankName.trim()
+      : input.provider
+        ? (getPaymentProviderMeta(input.provider)?.label ?? "")
+        : "";
+  const formattedAccount = formatAccountNumber(input.accountNumber, input.provider);
+  const holder = cleanAccountHolder(input.accountHolder);
+
+  if (!formattedAccount && !holder) {
+    return input.provider === "qris" ? bankLabel : "";
+  }
+
+  return [bankLabel, formattedAccount, holder ? `a.n. ${holder}` : ""]
+    .filter(Boolean)
+    .join(" ");
+}
+
+export function decomposePaymentNote(note: string): StructuredPaymentInput {
+  const trimmed = note.trim();
+  if (!trimmed) {
+    return {
+      provider: "",
+      customBankName: "",
+      accountNumber: "",
+      accountHolder: "",
+    };
+  }
+
+  let working = trimmed;
+  let accountHolder = "";
+  const holderMatch = ACCOUNT_HOLDER_REGEX.exec(working);
+  if (holderMatch) {
+    accountHolder = cleanAccountHolder(holderMatch[1]);
+    working = working.slice(0, holderMatch.index).trim();
+  }
+
+  const matchedProvider = detectPaymentProvider(working);
+  if (matchedProvider) {
+    for (const pattern of matchedProvider.patterns) {
+      const anchored = new RegExp(`^${pattern.source}(?:\\s+bca)?`, "i");
+      if (anchored.test(working)) {
+        working = working.replace(anchored, "").trim();
+        break;
+      }
+    }
+    const accountNumber =
+      matchedProvider.key === "qris"
+        ? working.replace(/^[-–—:·\s]+/, "").trim()
+        : working.replace(/\D/g, "").slice(0, 24);
+    return {
+      provider: matchedProvider.key,
+      customBankName: "",
+      accountNumber,
+      accountHolder,
+    };
+  }
+
+  const numberMatch = ACCOUNT_NUMBER_REGEX.exec(working);
+  if (numberMatch && typeof numberMatch.index === "number") {
+    const prefix = working
+      .slice(0, numberMatch.index)
+      .replace(/[-–—:·\s]+$/, "")
+      .trim();
+    const accountDigits = numberMatch[0].replace(/\D/g, "").slice(0, 24);
+    return {
+      provider: prefix ? "other" : "",
+      customBankName: prefix,
+      accountNumber: accountDigits,
+      accountHolder,
+    };
+  }
+
+  return {
+    provider: "other",
+    customBankName: working,
+    accountNumber: "",
+    accountHolder,
+  };
+}
+
 export function parsePaymentNote(note: string): ParsedPaymentInfo {
   const trimmed = note.trim();
   if (!trimmed) {
     return {
       provider: null,
       providerLabel: null,
+      customProviderLabel: null,
       accountDisplay: null,
       accountDigits: null,
       accountHolder: null,
@@ -126,9 +263,19 @@ export function parsePaymentNote(note: string): ParsedPaymentInfo {
   const holderMatch = ACCOUNT_HOLDER_REGEX.exec(trimmed);
   const accountHolder = holderMatch ? holderMatch[1].trim() || null : null;
 
+  let customProviderLabel: string | null = null;
+  if (!matchedProvider && hasAccountNumber && numberMatch && typeof numberMatch.index === "number") {
+    const rawPrefix = trimmed
+      .slice(0, numberMatch.index)
+      .replace(/[-–—:·\s]+$/, "")
+      .trim();
+    customProviderLabel = rawPrefix || null;
+  }
+
   return {
     provider: matchedProvider?.key ?? null,
     providerLabel: matchedProvider?.label ?? null,
+    customProviderLabel,
     accountDisplay: hasAccountNumber ? accountDisplay : null,
     accountDigits: hasAccountNumber ? accountDigits : null,
     accountHolder,

@@ -9,7 +9,13 @@ import type {
 } from "@/types/bill";
 import { CERAMIC_COLORS } from "@/lib/format";
 import { calculateSplit } from "@/lib/splitMath";
-import { buildShareUrl, decodeShareHash, isShareHash } from "@/lib/shareCodec";
+import {
+  buildShareUrl,
+  decodeShareCode,
+  decodeShareHash,
+  extractShareCodeFromPath,
+  isShareHash,
+} from "@/lib/shareCodec";
 
 const BILLS_STORAGE_KEY = "krum_bills_v1";
 const ACTIVE_BILL_STORAGE_KEY = "krum_active_bill_v1";
@@ -214,7 +220,10 @@ function loadInitialStoreState(): {
     }
   }
 
-  const decoded = decodeShareHash(window.location.hash);
+  const pathCode = extractShareCodeFromPath(window.location.pathname);
+  const decoded = pathCode
+    ? decodeShareCode(pathCode)
+    : decodeShareHash(window.location.hash);
   let geminiApiKey = "";
   try {
     geminiApiKey =
@@ -362,8 +371,12 @@ export function useKrumStore() {
     setUndoCount(0);
     setIsReadOnly(false);
     setSharedBill(null);
-    if (typeof window !== "undefined" && isShareHash(window.location.hash)) {
-      window.history.replaceState(null, "", window.location.pathname);
+    if (
+      typeof window !== "undefined" &&
+      (isShareHash(window.location.hash) ||
+        extractShareCodeFromPath(window.location.pathname))
+    ) {
+      window.history.replaceState(null, "", "/app");
     }
   }, []);
 
@@ -378,8 +391,12 @@ export function useKrumStore() {
     setUndoCount(0);
     setIsReadOnly(false);
     setSharedBill(null);
-    if (typeof window !== "undefined" && isShareHash(window.location.hash)) {
-      window.history.replaceState(null, "", window.location.pathname);
+    if (
+      typeof window !== "undefined" &&
+      (isShareHash(window.location.hash) ||
+        extractShareCodeFromPath(window.location.pathname))
+    ) {
+      window.history.replaceState(null, "", "/app");
     }
   }, []);
 

@@ -1,4 +1,4 @@
-import { CUSTOM_BADGE_PRESETS } from "@/lib/format";
+import { CUSTOM_BADGE_PRESETS } from "./format";
 import type {
   BillSession,
   GamifiedBadge,
@@ -6,7 +6,7 @@ import type {
   ReceiptItem,
   SettlementTransfer,
   SplitCalculation,
-} from "@/types/bill";
+} from "../types/bill";
 
 const DRINK_PATTERN =
   /kopi|coffee|latte|espresso|americano|boba|matcha|teh|tea|jus|juice|soda|minum|drink|beer|wine|\bes\b/i;

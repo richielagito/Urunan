@@ -12,11 +12,7 @@ import {
   CUSTOM_BADGE_PRESETS,
   EMOJI_PRESETS,
 } from "@/lib/format";
-import {
-  QUICK_BANK_CHIPS,
-  applyBankPrefix,
-  detectPaymentProvider,
-} from "@/lib/paymentInfo";
+import PaymentInfoEditor from "@/components/PaymentInfoEditor";
 import ParticipantRow from "@/components/ParticipantRow";
 import FriendGroupPresets from "@/components/FriendGroupPresets";
 
@@ -67,6 +63,12 @@ export default function CrewTab({
     CERAMIC_COLORS[bill.participants.length % CERAMIC_COLORS.length]
   );
   const [customTitle, setCustomTitle] = useState<CustomBadgeKey | "">("");
+  const [paymentEditorKey, setPaymentEditorKey] = useState(0);
+
+  const handleApplyPreset = (presetId: string) => {
+    onApplyPreset(presetId);
+    setPaymentEditorKey((prev) => prev + 1);
+  };
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,13 +88,13 @@ export default function CrewTab({
         presets={friendPresets}
         hasCurrentCrew={bill.participants.length > 0}
         onSavePreset={onSavePreset}
-        onApplyPreset={onApplyPreset}
+        onApplyPreset={handleApplyPreset}
         onDeletePreset={onDeletePreset}
       />
 
       {/* Who Paid / Yang Nalangin */}
       <div
-        className="p-3.5 flex flex-col gap-2.5"
+        className="p-3.5 flex flex-col gap-3"
         style={{
           background: "var(--krum-surface-subtle)",
           border: "1px solid var(--krum-border)",
@@ -121,49 +123,17 @@ export default function CrewTab({
           </select>
         </label>
 
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium" style={{ color: "var(--krum-muted)" }}>
-            {t("payment_note_label")}
-          </span>
-          <input
-            type="text"
-            value={bill.paymentNote}
-            onChange={(e) => onSetPaymentNote(e.target.value)}
-            placeholder={t("payment_note_placeholder")}
-            className="krum-input krum-mono py-2 text-xs"
+        <div
+          className="pt-2.5"
+          style={{ borderTop: "1px solid var(--krum-border)" }}
+        >
+          <PaymentInfoEditor
+            key={`${bill.id}-${paymentEditorKey}`}
+            initialNote={bill.paymentNote}
+            payerName={split.payer?.name ?? ""}
+            onChange={onSetPaymentNote}
           />
-        </label>
-
-        {(() => {
-          const activeProvider = detectPaymentProvider(bill.paymentNote)?.key ?? null;
-          return (
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("payment_note_label")}>
-              {QUICK_BANK_CHIPS.map((chip) => {
-                const isActive = activeProvider === chip.key;
-                return (
-                  <button
-                    key={chip.key}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => onSetPaymentNote(applyBankPrefix(bill.paymentNote, chip.label))}
-                    className="krum-chip text-[11px] font-semibold px-2.5 py-1 cursor-pointer transition-colors"
-                    style={
-                      isActive
-                        ? {
-                            background: "var(--krum-accent-soft)",
-                            borderColor: "var(--krum-accent)",
-                            color: "var(--krum-accent-strong)",
-                          }
-                        : undefined
-                    }
-                  >
-                    {chip.label}
-                  </button>
-                );
-              })}
-            </div>
-          );
-        })()}
+        </div>
       </div>
 
       {/* Add Friend Form */}

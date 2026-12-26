@@ -127,21 +127,29 @@ describe("ReadOnlyShareView & ShareRecapCard static export", () => {
     expect(screen.queryByText(/teman · .* menu/i)).not.toBeInTheDocument();
   });
 
-  it("shows Disalin (never OK) when clicking Salin Link in RecapTab and ShareDialog", async () => {
+  it("shows Disalin (never OK), renders Bagikan Tagihan and Unduh Gambar, and removes Salin Teks WhatsApp", async () => {
     const onCopyLink = vi.fn();
+    const onShareBill = vi.fn();
+    const onDownloadImage = vi.fn();
     const { unmount } = render(
       <RecapTab
         bill={SHARED_BILL}
         split={calculateSplit(SHARED_BILL)}
-        isSharingImage={false}
-        onShareImage={vi.fn()}
-        onCopyWhatsApp={vi.fn()}
+        isDownloadingImage={false}
+        onShareBill={onShareBill}
+        onDownloadImage={onDownloadImage}
         onCopyLink={onCopyLink}
         onOpenQrDialog={vi.fn()}
         onCopyPayment={vi.fn()}
         onToggleParticipantSettled={vi.fn()}
       />
     );
+
+    expect(screen.queryByRole("button", { name: /Salin Teks WhatsApp/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Bagikan Tagihan/i }));
+    expect(onShareBill).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: /Unduh Gambar/i }));
+    expect(onDownloadImage).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: /Salin Link/i }));
     expect(onCopyLink).toHaveBeenCalledTimes(1);
@@ -160,20 +168,28 @@ describe("ReadOnlyShareView & ShareRecapCard static export", () => {
 
     try {
       const onDialogCopy = vi.fn();
+      const onDialogShare = vi.fn();
+      const onDialogDownload = vi.fn();
       render(
         <ShareDialog
           open
-          shareUrl="https://example.com/#S123ABC"
-          isSharingImage={false}
+          shareUrl="https://trykrum.vercel.app/s/123ABC"
+          isDownloadingImage={false}
           onClose={vi.fn()}
           onCopyLink={onDialogCopy}
-          onCopyWhatsApp={vi.fn()}
-          onShareImage={vi.fn()}
+          onShareBill={onDialogShare}
+          onDownloadImage={onDialogDownload}
         />
       );
 
       const qrImg = await screen.findByAltText("Krum Share QR Code");
       expect(qrImg.getAttribute("src")).toContain("data:image/svg+xml");
+
+      expect(screen.queryByRole("button", { name: /Salin Teks WhatsApp/i })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /Bagikan Tagihan/i }));
+      expect(onDialogShare).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByRole("button", { name: /Unduh Gambar/i }));
+      expect(onDialogDownload).toHaveBeenCalledTimes(1);
 
       fireEvent.click(screen.getByRole("button", { name: /Salin Link/i }));
       expect(onDialogCopy).toHaveBeenCalledTimes(1);
@@ -183,5 +199,24 @@ describe("ReadOnlyShareView & ShareRecapCard static export", () => {
       HTMLDialogElement.prototype.showModal = origShowModal;
       HTMLDialogElement.prototype.close = origClose;
     }
+  });
+
+  it("reads bill directly from /s/:code path and renders custom bank name in PaymentInfoCard", () => {
+    const customBill: BillSession = {
+      ...SHARED_BILL,
+      paymentNote: "Bank Mega 1234-5678-90 a.n. Siti",
+    };
+    const shareHash = encodeShareHash(customBill);
+    window.history.replaceState(null, "", `/s/${shareHash.slice(2)}`);
+
+    render(
+      <MemoryRouter initialEntries={[`/s/${shareHash.slice(2)}`]}>
+        <WorkspacePage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText("Makan Malam Kemang")).toBeInTheDocument();
+    expect(screen.getByText("Bank Mega")).toBeInTheDocument();
+    expect(screen.getByText("1234-5678-90")).toBeInTheDocument();
   });
 });

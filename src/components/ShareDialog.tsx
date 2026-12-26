@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { X, Copy, Check, Share2, MessageSquare } from "lucide-react";
+import { X, Copy, Check, Share2, Download } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { generateQrDataUrl } from "@/lib/qr";
 import { KrumWordmark } from "@/components/KrumLogo";
@@ -7,21 +7,21 @@ import { KrumWordmark } from "@/components/KrumLogo";
 interface ShareDialogProps {
   open: boolean;
   shareUrl: string;
-  isSharingImage: boolean;
+  isDownloadingImage: boolean;
   onClose: () => void;
   onCopyLink: () => void;
-  onCopyWhatsApp: () => void;
-  onShareImage: () => void;
+  onShareBill: () => void;
+  onDownloadImage: () => void;
 }
 
 export default function ShareDialog({
   open,
   shareUrl,
-  isSharingImage,
+  isDownloadingImage,
   onClose,
   onCopyLink,
-  onCopyWhatsApp,
-  onShareImage,
+  onShareBill,
+  onDownloadImage,
 }: ShareDialogProps) {
   const { t } = useTranslation();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -211,20 +211,20 @@ export default function ShareDialog({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <button
             type="button"
-            onClick={onShareImage}
-            disabled={isSharingImage}
+            onClick={onShareBill}
             className="krum-btn-primary py-2.5 px-4 text-xs inline-flex items-center justify-center gap-1.5"
           >
             <Share2 className="size-3.5" />
-            <span>{isSharingImage ? t("sharing_image") : t("share_image_btn")}</span>
+            <span>{t("share_bill_btn")}</span>
           </button>
           <button
             type="button"
-            onClick={onCopyWhatsApp}
+            onClick={onDownloadImage}
+            disabled={isDownloadingImage}
             className="krum-btn-secondary py-2.5 px-4 text-xs inline-flex items-center justify-center gap-1.5"
           >
-            <MessageSquare className="size-3.5" />
-            <span>{t("copy_wa_btn")}</span>
+            <Download className="size-3.5" />
+            <span>{isDownloadingImage ? t("downloading_image") : t("download_image_btn")}</span>
           </button>
         </div>
       </div>

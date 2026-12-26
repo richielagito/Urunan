@@ -3,7 +3,7 @@ import type {
   BillSession,
   CustomBadgeKey,
   SplitCalculation,
-} from "@/types/bill";
+} from "../types/bill";
 
 export const CERAMIC_COLORS = [
   "#E85D3F", // Persimmon Coral
@@ -208,4 +208,52 @@ export function buildWhatsAppSummary(
   }
 
   return lines.join("\n");
+}
+
+export interface ShareMessageLabels {
+  total: string;
+  transferTo: string;
+  openDetailsPrompt: string;
+  badgeLabel: (key: string) => string;
+}
+
+export function buildShareTemplateText(
+  bill: BillSession,
+  calc: SplitCalculation,
+  labels: ShareMessageLabels
+): string {
+  const title = bill.billName.trim() || "krum Split";
+  const lines: string[] = [
+    `*${title}* — krum`,
+    `${labels.total}: ${formatRupiah(calc.totalReceiptCost)}`,
+    "",
+  ];
+
+  for (const p of bill.participants) {
+    const amount = calc.individualTotals[p.id] ?? 0;
+    const badge = calc.badges[p.id];
+    const badgeText = badge ? ` (${labels.badgeLabel(badge.key)})` : "";
+    lines.push(`${p.emoji} ${p.name}: ${formatRupiah(amount)}${badgeText}`);
+  }
+
+  if (calc.payer) {
+    const paymentSuffix = bill.paymentNote.trim()
+      ? ` — ${bill.paymentNote.trim()}`
+      : "";
+    lines.push("");
+    lines.push(`${labels.transferTo}: ${calc.payer.name}${paymentSuffix}`);
+  }
+
+  lines.push("");
+  lines.push(labels.openDetailsPrompt);
+  return lines.join("\n");
+}
+
+export function buildFullShareMessage(
+  bill: BillSession,
+  calc: SplitCalculation,
+  shareUrl: string,
+  labels: ShareMessageLabels
+): string {
+  return `${buildShareTemplateText(bill, calc, labels)}\n${shareUrl}`;
 }

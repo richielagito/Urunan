@@ -4,14 +4,14 @@ import {
   CERAMIC_COLORS,
   CUSTOM_BADGE_PRESETS,
   EMOJI_PRESETS,
-} from "@/lib/format";
+} from "./format";
 import type {
   BillSession,
   CustomBadgeKey,
   Participant,
   ReceiptItem,
   Tether,
-} from "@/types/bill";
+} from "../types/bill";
 
 const VALID_CUSTOM_BADGES = new Set<string>(
   CUSTOM_BADGE_PRESETS.map((preset) => preset.key)
@@ -692,14 +692,47 @@ export function unpackSharedBill(raw: unknown): BillSession | null {
   return null;
 }
 
-export function encodeShareHash(bill: BillSession): string {
+const SHARE_PATH_PATTERN = /^\/s\/([0-9A-Z]+)\/?$/i;
+
+export function extractShareCodeFromPath(pathname: string): string | null {
+  if (!pathname) return null;
+  const match = SHARE_PATH_PATTERN.exec(pathname);
+  return match ? match[1].toUpperCase() : null;
+}
+
+export function encodeShareCode(bill: BillSession): string {
   const raw = packBillBinaryV3(bill);
   const deflated = deflateSync(raw, { level: 9 });
   const body = deflated.length < raw.length ? deflated : raw;
   const envelope = new Uint8Array(body.length + 1);
   envelope[0] = deflated.length < raw.length ? ENVELOPE_V3_DEFLATED : ENVELOPE_V3_RAW;
   envelope.set(body, 1);
-  return `#S${encodeBase36(envelope)}`;
+  return encodeBase36(envelope);
+}
+
+export function decodeShareCode(code: string): BillSession | null {
+  if (!code || !/^[0-9A-Z]+$/i.test(code)) return null;
+  try {
+    const envelope = decodeBase36(code);
+    if (!envelope || envelope.length < 2) return null;
+    const marker = envelope[0];
+    const payload = envelope.subarray(1);
+    let body: Uint8Array;
+    if (marker === ENVELOPE_V3_RAW) {
+      body = payload;
+    } else if (marker === ENVELOPE_V3_DEFLATED) {
+      body = inflateSync(payload);
+    } else {
+      return null;
+    }
+    return unpackBillBinaryV3(body);
+  } catch {
+    return null;
+  }
+}
+
+export function encodeShareHash(bill: BillSession): string {
+  return `#S${encodeShareCode(bill)}`;
 }
 
 export function decodeShareHash(hash: string): BillSession | null {
@@ -715,19 +748,7 @@ export function decodeShareHash(hash: string): BillSession | null {
     }
 
     if (V3_HASH_PATTERN.test(hash)) {
-      const envelope = decodeBase36(hash.slice(2));
-      if (!envelope || envelope.length < 2) return null;
-      const marker = envelope[0];
-      const payload = envelope.subarray(1);
-      let body: Uint8Array;
-      if (marker === ENVELOPE_V3_RAW) {
-        body = payload;
-      } else if (marker === ENVELOPE_V3_DEFLATED) {
-        body = inflateSync(payload);
-      } else {
-        return null;
-      }
-      return unpackBillBinaryV3(body);
+      return decodeShareCode(hash.slice(2));
     }
 
     return null;
@@ -738,5 +759,5 @@ export function decodeShareHash(hash: string): BillSession | null {
 
 export function buildShareUrl(bill: BillSession): string {
   if (typeof window === "undefined") return "";
-  return `${window.location.origin}/${encodeShareHash(bill)}`;
+  return `${window.location.origin}/s/${encodeShareCode(bill)}`;
 }

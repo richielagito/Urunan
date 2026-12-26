@@ -1,4 +1,4 @@
-import { Share2, Copy, Check, QrCode, MessageSquare, CheckCircle2, Circle } from "lucide-react";
+import { Share2, Download, Copy, Check, QrCode, CheckCircle2, Circle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BillSession, SplitCalculation } from "@/types/bill";
@@ -8,10 +8,10 @@ import ShareRecapCard from "@/components/ShareRecapCard";
 interface RecapTabProps {
   bill: BillSession;
   split: SplitCalculation;
-  isSharingImage: boolean;
+  isDownloadingImage: boolean;
   isExpandedLayout?: boolean;
-  onShareImage: () => void;
-  onCopyWhatsApp: () => void;
+  onShareBill: () => void;
+  onDownloadImage: () => void;
   onCopyLink: () => void;
   onOpenQrDialog: () => void;
   onCopyPayment: (text: string, isAccountNumber?: boolean) => void;
@@ -21,10 +21,10 @@ interface RecapTabProps {
 export default function RecapTab({
   bill,
   split,
-  isSharingImage,
+  isDownloadingImage,
   isExpandedLayout = false,
-  onShareImage,
-  onCopyWhatsApp,
+  onShareBill,
+  onDownloadImage,
   onCopyLink,
   onOpenQrDialog,
   onCopyPayment,
@@ -157,21 +157,21 @@ export default function RecapTab({
         <div className="flex flex-col gap-2">
           <button
             type="button"
-            onClick={onShareImage}
-            disabled={isSharingImage}
+            onClick={onShareBill}
             className="krum-btn-primary w-full py-2.5 px-4 text-xs inline-flex items-center justify-center gap-2"
           >
             <Share2 className="size-4" />
-            <span>{isSharingImage ? t("sharing_image") : t("share_image_btn")}</span>
+            <span>{t("share_bill_btn")}</span>
           </button>
 
           <button
             type="button"
-            onClick={onCopyWhatsApp}
+            onClick={onDownloadImage}
+            disabled={isDownloadingImage}
             className="krum-btn-secondary w-full py-2.5 px-4 text-xs inline-flex items-center justify-center gap-2"
           >
-            <MessageSquare className="size-4" />
-            <span>{t("copy_wa_btn")}</span>
+            <Download className="size-4" />
+            <span>{isDownloadingImage ? t("downloading_image") : t("download_image_btn")}</span>
           </button>
 
           <div className="grid grid-cols-2 gap-2">

@@ -2,8 +2,12 @@ import { describe, it, expect } from "vitest";
 import LZString from "lz-string";
 import QRCode from "qrcode";
 import {
+  encodeShareCode,
+  decodeShareCode,
   encodeShareHash,
   decodeShareHash,
+  extractShareCodeFromPath,
+  buildShareUrl,
   isShareHash,
   packBillForShare,
 } from "@/lib/shareCodec";
@@ -270,5 +274,22 @@ describe("shareCodec", () => {
 
     expect(newQr.version).toBeLessThanOrEqual(13);
     expect(legacyQr.version - newQr.version).toBeGreaterThanOrEqual(10);
+  });
+
+  it("round-trips path-based /s/:code helpers and emits /s/<CODE> in buildShareUrl", () => {
+    const code = encodeShareCode(SAMPLE_BILL);
+    expect(/^[0-9A-Z]+$/.test(code)).toBe(true);
+
+    const url = buildShareUrl(SAMPLE_BILL);
+    expect(url).toBe(`${window.location.origin}/s/${code}`);
+    expect(extractShareCodeFromPath(`/s/${code.toLowerCase()}`)).toBe(code);
+    expect(extractShareCodeFromPath(`/s/${code}/`)).toBe(code);
+    expect(extractShareCodeFromPath("/app")).toBeNull();
+    expect(extractShareCodeFromPath("/s/bad-code!")).toBeNull();
+
+    const decoded = decodeShareCode(code);
+    expect(decoded?.billName).toBe("Ramen Senopati");
+    expect(decoded?.paymentNote).toBe("GoPay 0812-3456-7890");
+    expect(decodeShareCode("bad!")).toBeNull();
   });
 });

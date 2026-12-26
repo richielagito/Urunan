@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Camera, Check } from "lucide-react";
+import { AlertCircle, Camera, Check, Loader2 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { useTranslation } from "react-i18next";
 import {
@@ -22,19 +22,278 @@ interface ReceiptScannerProps {
   onNotify?: (message: string) => void;
 }
 
-export default function ReceiptScanner({
-  geminiApiKey,
-  billName,
-  compact = false,
-  onRequireSettings,
-  onParsedItems,
-  onTaxDetected,
-  onServiceDetected,
-  onDiscountDetected,
-  onOtherFeesDetected,
-  onBillNameDetected,
-  onNotify,
-}: ReceiptScannerProps) {
+interface ScanModalProps {
+  dialogRef: React.RefObject<HTMLDialogElement | null>;
+  isParsing: boolean;
+  isSuccess: boolean;
+  error: string | null;
+  previewUrl: string | null;
+  progressText: string;
+  progressPct: number;
+  onDismissError: () => void;
+}
+
+function ReceiptScanDialog({
+  dialogRef,
+  isParsing,
+  isSuccess,
+  error,
+  previewUrl,
+  progressText,
+  progressPct,
+  onDismissError,
+}: ScanModalProps) {
+  const { t } = useTranslation();
+  const modalTitle = error
+    ? t("scan_modal_error_title")
+    : isSuccess
+      ? t("scan_modal_success_title")
+      : t("scan_modal_title");
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="krum-dialog"
+      aria-labelledby="krum-scan-dialog-title"
+      onCancel={(e) => {
+        if (isParsing || isSuccess) e.preventDefault();
+      }}
+      onClose={() => {
+        if (!isParsing && !isSuccess) onDismissError();
+      }}
+      {...({ closedby: isParsing || isSuccess ? "none" : "any" } as Record<string, string>)}
+    >
+      <div className="krum-card-float p-6 flex flex-col items-center gap-4 text-center">
+        {error ? (
+          <>
+            <span
+              className="w-12 h-12 rounded-full inline-flex items-center justify-center"
+              style={{
+                background: "var(--krum-danger-bg)",
+                color: "var(--krum-danger-fg)",
+              }}
+            >
+              <AlertCircle className="size-6" />
+            </span>
+            <div className="flex flex-col gap-1.5">
+              <h2
+                id="krum-scan-dialog-title"
+                className="text-base font-extrabold tracking-tight"
+                style={{ color: "var(--krum-ink)" }}
+              >
+                {modalTitle}
+              </h2>
+              <p
+                className="text-xs leading-relaxed"
+                style={{ color: "var(--krum-muted)" }}
+                role="status"
+                aria-live="polite"
+              >
+                {error}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onDismissError}
+              className="krum-btn-primary px-6 py-2.5 text-xs"
+            >
+              {t("share_dialog_close")}
+            </button>
+          </>
+        ) : (
+          <>
+            {previewUrl && (
+              <div
+                className="relative w-32 h-44 rounded-2xl overflow-hidden border"
+                style={{
+                  borderColor: isSuccess
+                    ? "var(--krum-success-fg)"
+                    : "var(--krum-border-strong)",
+                  background: "var(--krum-surface-subtle)",
+                  boxShadow: "0 10px 26px rgba(26, 26, 26, 0.08)",
+                }}
+              >
+                <img
+                  src={previewUrl}
+                  alt="Receipt preview"
+                  className="w-full h-full object-cover"
+                  style={{ opacity: isSuccess ? 0.5 : 0.88 }}
+                />
+                {isSuccess ? (
+                  <div
+                    className="absolute inset-0 flex items-center justify-center"
+                    style={{ background: "rgba(233, 246, 240, 0.65)" }}
+                  >
+                    <span
+                      className="w-12 h-12 rounded-full inline-flex items-center justify-center"
+                      style={{
+                        background: "var(--krum-success-fg)",
+                        color: "#FFFFFF",
+                      }}
+                    >
+                      <Check className="size-6" />
+                    </span>
+                  </div>
+                ) : (
+                  <div className="krum-scan-modal-laser" aria-hidden="true">
+                    <div className="krum-scan-modal-laser-wash" />
+                    <div className="krum-scan-modal-laser-line" />
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-col gap-1">
+              <h2
+                id="krum-scan-dialog-title"
+                className="text-base font-extrabold tracking-tight"
+                style={{
+                  color: isSuccess ? "var(--krum-success-fg)" : "var(--krum-ink)",
+                }}
+              >
+                {modalTitle}
+              </h2>
+              <p
+                className="text-xs font-medium"
+                style={{ color: isSuccess ? "var(--krum-success-fg)" : "var(--krum-accent)" }}
+                role="status"
+                aria-live="polite"
+              >
+                {progressText || t("scan_modal_hint")}
+              </p>
+            </div>
+
+            {!isSuccess && (
+              <div className="w-full max-w-[260px] flex flex-col gap-2">
+                <div
+                  className="w-full h-1.5 rounded-full overflow-hidden"
+                  style={{ background: "var(--krum-surface-subtle)" }}
+                >
+                  <div
+                    className="h-full w-full rounded-full origin-left transition-transform duration-300"
+                    style={{
+                      transform: `scaleX(${Math.max(0.08, Math.min(1, progressPct / 100))})`,
+                      background: "var(--krum-accent)",
+                    }}
+                  />
+                </div>
+                <p className="text-[11px]" style={{ color: "var(--krum-muted)" }}>
+                  {t("scan_modal_hint")}
+                </p>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </dialog>
+  );
+}
+
+interface ScanTriggerProps {
+  compact: boolean;
+  isParsing: boolean;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+}
+
+function ScanTrigger({ compact, isParsing, onChange }: ScanTriggerProps) {
+  const { t } = useTranslation();
+  const icon = isParsing ? (
+    <Loader2 className={compact ? "size-3.5 animate-spin" : "size-4 animate-spin"} />
+  ) : (
+    <Camera className={compact ? "size-3.5" : "size-4"} />
+  );
+
+  if (compact) {
+    return (
+      <label
+        className="krum-scan-btn px-3 py-1.5 text-xs inline-flex items-center gap-1.5 shrink-0"
+        title={t("scan_subtitle")}
+        style={{
+          opacity: isParsing ? 0.72 : 1,
+          cursor: isParsing ? "wait" : "pointer",
+        }}
+      >
+        {icon}
+        <span>{t("scan_compact_btn")}</span>
+        <input
+          type="file"
+          accept="image/*"
+          aria-label={t("scan_file_aria")}
+          onChange={onChange}
+          disabled={isParsing}
+          className="hidden"
+        />
+      </label>
+    );
+  }
+
+  return (
+    <label
+      className="w-full cursor-pointer transition-colors flex items-center justify-center gap-2.5 px-4 py-3 text-center"
+      style={{
+        background: "var(--krum-surface)",
+        border: "1.5px dashed var(--krum-border-strong)",
+        borderRadius: "var(--krum-radius-md)",
+        cursor: isParsing ? "wait" : "pointer",
+      }}
+    >
+      <span
+        className="w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0"
+        style={{
+          background: "var(--krum-accent-soft)",
+          color: "var(--krum-accent)",
+        }}
+      >
+        {icon}
+      </span>
+      <div className="text-left">
+        <div className="text-xs font-bold" style={{ color: "var(--krum-ink)" }}>
+          {t("scan_title")}
+        </div>
+        <div className="text-xs" style={{ color: "var(--krum-muted)" }}>
+          {t("scan_subtitle")}
+        </div>
+      </div>
+      <input
+        type="file"
+        accept="image/*"
+        aria-label={t("scan_file_aria")}
+        onChange={onChange}
+        disabled={isParsing}
+        className="hidden"
+      />
+    </label>
+  );
+}
+
+function applyReceiptCharges(
+  result: GeminiReceiptResult,
+  props: Pick<
+    ReceiptScannerProps,
+    | "billName"
+    | "onTaxDetected"
+    | "onServiceDetected"
+    | "onDiscountDetected"
+    | "onOtherFeesDetected"
+    | "onBillNameDetected"
+  >
+): void {
+  if (result.tax > 0) props.onTaxDetected(result.tax);
+  if (result.serviceCharge > 0) props.onServiceDetected(result.serviceCharge);
+  if (result.discount > 0) props.onDiscountDetected(result.discount);
+
+  if (result.otherFees && result.otherFees.length > 0) {
+    const sum = result.otherFees.reduce((acc, fee) => acc + fee.amount, 0);
+    if (sum > 0) props.onOtherFeesDetected(sum);
+  }
+
+  if (result.billName && !props.billName.trim()) {
+    props.onBillNameDetected(result.billName);
+  }
+}
+
+export default function ReceiptScanner(props: ReceiptScannerProps) {
+  const { geminiApiKey, compact = false, onRequireSettings, onParsedItems, onNotify } = props;
   const { t } = useTranslation();
   const [isParsing, setIsParsing] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -42,19 +301,59 @@ export default function ReceiptScanner({
   const [progressPct, setProgressPct] = useState(0);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const previewUrlRef = useRef<string | null>(null);
   const intervalRef = useRef<number | null>(null);
+  const scanDialogRef = useRef<HTMLDialogElement>(null);
+
+  const isModalOpen = isParsing || isSuccess || Boolean(error);
+
+  const clearStageTimer = () => {
+    if (intervalRef.current !== null) {
+      window.clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+  };
+
+  useEffect(() => clearStageTimer, []);
 
   useEffect(() => {
+    if (!previewUrl) return;
     return () => {
-      if (intervalRef.current !== null) {
-        window.clearInterval(intervalRef.current);
-      }
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current);
-      }
+      URL.revokeObjectURL(previewUrl);
     };
-  }, []);
+  }, [previewUrl]);
+
+  useEffect(() => {
+    const dialog = scanDialogRef.current;
+    if (!dialog) return;
+    if (isModalOpen && !dialog.open && typeof dialog.showModal === "function") {
+      dialog.showModal();
+    } else if (!isModalOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [isModalOpen]);
+
+  // Safari fallback for closedby="any" light dismiss on error state
+  useEffect(() => {
+    const dialog = scanDialogRef.current;
+    if (!dialog || "closedBy" in HTMLDialogElement.prototype) return;
+
+    let pressedOutside = false;
+    const isOutside = (e: PointerEvent) => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    const onDown = (e: PointerEvent) => { pressedOutside = isOutside(e); };
+    const onUp = (e: PointerEvent) => {
+      if (!isParsing && pressedOutside && isOutside(e) && dialog.open) dialog.close();
+    };
+
+    dialog.addEventListener("pointerdown", onDown);
+    dialog.addEventListener("pointerup", onUp);
+    return () => {
+      dialog.removeEventListener("pointerdown", onDown);
+      dialog.removeEventListener("pointerup", onUp);
+    };
+  }, [isParsing]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -70,25 +369,14 @@ export default function ReceiptScanner({
     setIsParsing(true);
     setIsSuccess(false);
     setError(null);
+    setPreviewUrl(URL.createObjectURL(file));
 
-    const url = URL.createObjectURL(file);
-    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
-    previewUrlRef.current = url;
-    setPreviewUrl(url);
-
-    const stages = [
-      t("scan_stage_1"),
-      t("scan_stage_2"),
-      t("scan_stage_3"),
-      t("scan_stage_4"),
-    ];
+    const stages = [t("scan_stage_1"), t("scan_stage_2"), t("scan_stage_3"), t("scan_stage_4")];
     let stageIdx = 0;
     setProgressText(stages[0]);
     setProgressPct(22);
 
-    if (intervalRef.current !== null) {
-      window.clearInterval(intervalRef.current);
-    }
+    clearStageTimer();
     intervalRef.current = window.setInterval(() => {
       stageIdx = Math.min(stageIdx + 1, stages.length - 1);
       setProgressText(stages[stageIdx]);
@@ -96,14 +384,8 @@ export default function ReceiptScanner({
     }, 1200);
 
     try {
-      const result: GeminiReceiptResult = await parseReceiptWithGemini(
-        file,
-        geminiApiKey.trim()
-      );
-      if (intervalRef.current !== null) {
-        window.clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
+      const result = await parseReceiptWithGemini(file, geminiApiKey.trim());
+      clearStageTimer();
 
       if (result.items.length > 0) {
         setProgressPct(100);
@@ -119,181 +401,32 @@ export default function ReceiptScanner({
         await new Promise((resolve) => window.setTimeout(resolve, 1100));
       }
 
-      if (result.tax > 0) onTaxDetected(result.tax);
-      if (result.serviceCharge > 0) onServiceDetected(result.serviceCharge);
-      if (result.discount > 0) onDiscountDetected(result.discount);
-
-      if (result.otherFees && result.otherFees.length > 0) {
-        const sum = result.otherFees.reduce((acc, fee) => acc + fee.amount, 0);
-        if (sum > 0) onOtherFeesDetected(sum);
-      }
-
-      if (result.billName && !billName.trim()) {
-        onBillNameDetected(result.billName);
-      }
+      applyReceiptCharges(result, props);
     } catch (err: unknown) {
-      if (intervalRef.current !== null) {
-        window.clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
-      const message = err instanceof Error ? err.message : t("scan_error");
-      setError(message);
+      clearStageTimer();
+      setError(err instanceof Error ? err.message : t("scan_error"));
     } finally {
-      if (intervalRef.current !== null) {
-        window.clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
+      clearStageTimer();
       setIsParsing(false);
       setIsSuccess(false);
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current);
-        previewUrlRef.current = null;
-      }
       setPreviewUrl(null);
       e.target.value = "";
     }
   };
 
-  if (compact && !isParsing && !isSuccess && !error) {
-    return (
-      <label
-        className="krum-scan-btn px-3 py-1.5 text-xs inline-flex items-center gap-1.5 shrink-0"
-        title={t("scan_subtitle")}
-      >
-        <Camera className="size-3.5" />
-        <span>{t("scan_compact_btn")}</span>
-        <input
-          type="file"
-          accept="image/*"
-          aria-label={t("scan_file_aria")}
-          onChange={handleFileChange}
-          disabled={isParsing}
-          className="hidden"
-        />
-      </label>
-    );
-  }
-
   return (
-    <div className="flex flex-col gap-2 w-full">
-      <label
-        className="w-full cursor-pointer transition-colors flex flex-col items-center justify-center gap-2 px-4 py-3 text-center"
-        style={{
-          background: isSuccess ? "var(--krum-success-bg)" : "var(--krum-surface)",
-          border: `1.5px dashed ${
-            isSuccess
-              ? "var(--krum-success-fg)"
-              : isParsing
-                ? "var(--krum-accent)"
-                : "var(--krum-border-strong)"
-          }`,
-          borderRadius: "var(--krum-radius-md)",
-          cursor: isParsing ? "wait" : "pointer",
-        }}
-      >
-        {!isParsing && !isSuccess ? (
-          <div className="flex items-center gap-2.5">
-            <span
-              className="w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0"
-              style={{
-                background: "var(--krum-accent-soft)",
-                color: "var(--krum-accent)",
-              }}
-            >
-              <Camera className="size-4" />
-            </span>
-            <div className="text-left">
-              <div className="text-xs font-bold" style={{ color: "var(--krum-ink)" }}>
-                {t("scan_title")}
-              </div>
-              <div className="text-xs" style={{ color: "var(--krum-muted)" }}>
-                {t("scan_subtitle")}
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="w-full flex flex-col items-center gap-2.5 py-1">
-            {previewUrl && (
-              <div
-                className="relative w-20 h-28 rounded-xl overflow-hidden border"
-                style={{ borderColor: "var(--krum-border)" }}
-              >
-                <img
-                  src={previewUrl}
-                  alt="Receipt preview"
-                  className="w-full h-full object-cover opacity-80"
-                />
-                {!isSuccess && (
-                  <div
-                    className="krum-scan-shimmer absolute inset-0"
-                    style={{
-                      background:
-                        "linear-gradient(to bottom, transparent 0%, rgba(232,93,63,0.42) 50%, transparent 100%)",
-                    }}
-                  />
-                )}
-              </div>
-            )}
-
-            {isSuccess ? (
-              <div
-                className="inline-flex items-center gap-1.5 text-xs font-bold"
-                style={{ color: "var(--krum-success-fg)" }}
-              >
-                <Check className="size-4" />
-                <span>{progressText}</span>
-              </div>
-            ) : (
-              <div className="w-full max-w-[220px] flex flex-col items-center gap-1.5">
-                <span className="text-xs font-semibold" style={{ color: "var(--krum-accent)" }}>
-                  {progressText}
-                </span>
-                <div
-                  className="w-full h-1.5 rounded-full overflow-hidden"
-                  style={{ background: "var(--krum-surface-subtle)" }}
-                >
-                  <div
-                    className="h-full rounded-full transition-[width] duration-300"
-                    style={{
-                      width: `${progressPct}%`,
-                      background: "var(--krum-accent)",
-                    }}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        <input
-          type="file"
-          accept="image/*"
-          aria-label={t("scan_file_aria")}
-          onChange={handleFileChange}
-          disabled={isParsing}
-          className="hidden"
-        />
-      </label>
-
-      {error && (
-        <div
-          className="px-3 py-2 text-xs font-medium rounded-xl flex items-center justify-between gap-2"
-          style={{
-            background: "var(--krum-danger-bg)",
-            color: "var(--krum-danger-fg)",
-          }}
-        >
-          <span>{error}</span>
-          <button
-            type="button"
-            onClick={() => setError(null)}
-            className="bg-transparent border-0 cursor-pointer font-bold shrink-0"
-            aria-label="Dismiss error"
-          >
-            ×
-          </button>
-        </div>
-      )}
-    </div>
+    <>
+      <ScanTrigger compact={compact} isParsing={isParsing} onChange={handleFileChange} />
+      <ReceiptScanDialog
+        dialogRef={scanDialogRef}
+        isParsing={isParsing}
+        isSuccess={isSuccess}
+        error={error}
+        previewUrl={previewUrl}
+        progressText={progressText}
+        progressPct={progressPct}
+        onDismissError={() => setError(null)}
+      />
+    </>
   );
 }
