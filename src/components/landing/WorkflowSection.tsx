@@ -1,4 +1,13 @@
-import { ScanText, Check, MessageSquare, QrCode, Image as ImageIcon } from "lucide-react";
+import { useState } from "react";
+import {
+  ScanText,
+  Check,
+  MessageSquare,
+  QrCode,
+  Image as ImageIcon,
+  Pause,
+  Play,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 function ScanStageVisual() {
@@ -24,7 +33,7 @@ function ScanStageVisual() {
         >
           <span>SATE SENAYAN</span>
           <span
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px]"
+            className="krum-wf-ai-pill inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px]"
             style={{
               background: "var(--krum-accent-soft)",
               color: "var(--krum-accent)",
@@ -34,28 +43,43 @@ function ScanStageVisual() {
             AI
           </span>
         </div>
-        <div className="flex justify-between text-[11px] font-semibold">
-          <span>Bakmi Ayam</span>
+        <div className="krum-wf-scan-row-1 flex items-center justify-between text-[11px] font-semibold">
+          <span className="inline-flex items-center gap-1">
+            <Check
+              className="size-2.5 shrink-0 krum-wf-check-1"
+              style={{ color: "var(--krum-success-fg)" }}
+            />
+            <span>Bakmi Ayam</span>
+          </span>
           <span className="krum-mono">45.000</span>
         </div>
-        <div className="flex justify-between text-[11px] font-semibold">
-          <span>Es Kopi ×2</span>
+        <div className="krum-wf-scan-row-2 flex items-center justify-between text-[11px] font-semibold">
+          <span className="inline-flex items-center gap-1">
+            <Check
+              className="size-2.5 shrink-0 krum-wf-check-2"
+              style={{ color: "var(--krum-success-fg)" }}
+            />
+            <span>Es Kopi ×2</span>
+          </span>
           <span className="krum-mono">56.000</span>
         </div>
         <div
-          className="flex justify-between text-[10px]"
+          className="krum-wf-scan-row-3 flex items-center justify-between text-[10px]"
           style={{ color: "var(--krum-muted)" }}
         >
-          <span>PB1 10%</span>
+          <span className="inline-flex items-center gap-1">
+            <Check
+              className="size-2.5 shrink-0 krum-wf-check-3"
+              style={{ color: "var(--krum-success-fg)" }}
+            />
+            <span>PB1 10%</span>
+          </span>
           <span className="krum-mono">13.300</span>
         </div>
-        <div
-          className="absolute inset-x-0 top-1/2 h-[2px]"
-          style={{
-            background: "linear-gradient(90deg, transparent, var(--krum-accent), transparent)",
-            opacity: 0.7,
-          }}
-        />
+        <div className="krum-wf-scan-beam">
+          <div className="krum-wf-scan-beam-wash" />
+          <div className="krum-wf-scan-beam-line" />
+        </div>
       </div>
     </div>
   );
@@ -73,44 +97,89 @@ function CanvasStageVisual() {
         aria-hidden="true"
       >
         <path
-          d="M66 32 C106 32, 106 60, 140 60"
+          d="M140 60 C106 60, 106 32, 66 32"
+          fill="none"
+          stroke="#E85D3F"
+          strokeWidth="2"
+          strokeDasharray="3 4"
+          strokeOpacity="0.22"
+          strokeLinecap="round"
+        />
+        <path
+          d="M140 60 C106 60, 106 88, 66 88"
+          fill="none"
+          stroke="#2E8B67"
+          strokeWidth="2"
+          strokeDasharray="3 4"
+          strokeOpacity="0.22"
+          strokeLinecap="round"
+        />
+
+        <path
+          d="M140 60 C106 60, 106 32, 66 32"
+          pathLength={100}
+          className="krum-wf-tether-1"
           fill="none"
           stroke="#E85D3F"
           strokeWidth="2.5"
           strokeLinecap="round"
         />
         <path
-          d="M66 88 C106 88, 106 60, 140 60"
+          d="M140 60 C106 60, 106 88, 66 88"
+          pathLength={100}
+          className="krum-wf-tether-2"
           fill="none"
           stroke="#2E8B67"
           strokeWidth="2.5"
           strokeLinecap="round"
         />
-        <circle cx="102" cy="45" r="4" fill="#FFFFFF" stroke="#E85D3F" strokeWidth="2" />
-        <circle cx="102" cy="75" r="4" fill="#FFFFFF" stroke="#2E8B67" strokeWidth="2" />
+        <circle
+          cx="102"
+          cy="45"
+          r="4"
+          fill="#FFFFFF"
+          stroke="#E85D3F"
+          strokeWidth="2"
+          className="krum-wf-svg-scale krum-wf-bead-1"
+        />
+        <circle
+          cx="102"
+          cy="75"
+          r="4"
+          fill="#FFFFFF"
+          stroke="#2E8B67"
+          strokeWidth="2"
+          className="krum-wf-svg-scale krum-wf-bead-2"
+        />
 
         <g transform="translate(8, 16)">
-          <rect width="62" height="32" rx="16" fill="#FFFFFF" stroke="#E85D3F" strokeWidth="1.5" />
-          <text x="31" y="20" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1A1A1A">
-            🦊 Siti
-          </text>
+          <g className="krum-wf-svg-scale krum-wf-node-1">
+            <rect width="62" height="32" rx="16" fill="#FFFFFF" stroke="#E85D3F" strokeWidth="1.5" />
+            <text x="31" y="20" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1A1A1A">
+              🦊 Siti
+            </text>
+          </g>
         </g>
 
         <g transform="translate(8, 72)">
-          <rect width="62" height="32" rx="16" fill="#FFFFFF" stroke="#2E8B67" strokeWidth="1.5" />
-          <text x="31" y="20" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1A1A1A">
-            🐼 Budi
-          </text>
+          <g className="krum-wf-svg-scale krum-wf-node-2">
+            <rect width="62" height="32" rx="16" fill="#FFFFFF" stroke="#2E8B67" strokeWidth="1.5" />
+            <text x="31" y="20" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1A1A1A">
+              🐼 Budi
+            </text>
+          </g>
         </g>
 
         <g transform="translate(136, 40)">
-          <rect width="94" height="40" rx="14" fill="#FFFFFF" stroke="#D4D1C8" strokeWidth="1.2" />
-          <text x="47" y="18" textAnchor="middle" fontSize="10" fontWeight="800" fill="#1A1A1A">
-            Bakmi Ayam
-          </text>
-          <text x="47" y="31" textAnchor="middle" fontSize="9" fontWeight="600" fill="#6D6C67">
-            Rp45.000
-          </text>
+          <g className="krum-wf-svg-scale krum-wf-item-node">
+            <rect width="94" height="40" rx="14" fill="#FFFFFF" stroke="#D4D1C8" strokeWidth="1.2" />
+            <text x="47" y="18" textAnchor="middle" fontSize="10" fontWeight="800" fill="#1A1A1A">
+              Bakmi Ayam
+            </text>
+            <text x="47" y="31" textAnchor="middle" fontSize="9" fontWeight="600" fill="#6D6C67">
+              Rp45.000
+            </text>
+          </g>
         </g>
       </svg>
     </div>
@@ -125,7 +194,7 @@ function ShareStageVisual() {
     >
       <div className="flex flex-wrap items-center justify-center gap-1.5">
         <span
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold"
+          className="krum-wf-pill-1 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold"
           style={{
             background: "var(--krum-accent)",
             color: "#FFFFFF",
@@ -135,7 +204,7 @@ function ShareStageVisual() {
           JPEG HD
         </span>
         <span
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold"
+          className="krum-wf-pill-2 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold"
           style={{
             background: "var(--krum-surface)",
             border: "1px solid var(--krum-border)",
@@ -146,7 +215,7 @@ function ShareStageVisual() {
           WhatsApp
         </span>
         <span
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold"
+          className="krum-wf-pill-3 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold"
           style={{
             background: "var(--krum-surface)",
             border: "1px solid var(--krum-border)",
@@ -159,13 +228,13 @@ function ShareStageVisual() {
       </div>
 
       <div
-        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold"
+        className="krum-wf-toast inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold"
         style={{
           background: "var(--krum-success-bg)",
           color: "var(--krum-success-fg)",
         }}
       >
-        <Check className="size-3" />
+        <Check className="size-3 krum-wf-toast-check" />
         <span className="krum-mono">1234567890</span>
       </div>
     </div>
@@ -174,6 +243,7 @@ function ShareStageVisual() {
 
 export default function WorkflowSection() {
   const { t } = useTranslation();
+  const [isPaused, setIsPaused] = useState(false);
 
   const steps = [
     {
@@ -202,26 +272,40 @@ export default function WorkflowSection() {
       aria-labelledby="workflow-heading"
       className="w-full max-w-6xl mx-auto px-5 sm:px-8 py-14 sm:py-20"
     >
-      <div className="max-w-2xl mb-10 krum-reveal">
-        <p
-          className="krum-mono text-xs font-bold tracking-[0.14em] mb-3"
-          style={{ color: "var(--krum-accent)" }}
+      <div className="flex flex-wrap items-end justify-between gap-4 mb-10 krum-reveal">
+        <div className="max-w-2xl">
+          <p
+            className="krum-mono text-xs font-bold tracking-[0.14em] mb-3"
+            style={{ color: "var(--krum-accent)" }}
+          >
+            {t("workflow_eyebrow")}
+          </p>
+          <h2
+            id="workflow-heading"
+            className="krum-landing-h2 font-extrabold"
+            style={{ color: "var(--krum-ink)" }}
+          >
+            {t("workflow_title_prefix")}
+            <span className="krum-serif italic font-normal">
+              {t("workflow_title_serif")}
+            </span>
+          </h2>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setIsPaused((prev) => !prev)}
+          className="krum-btn-secondary px-3.5 py-2 text-xs inline-flex items-center gap-1.5 shrink-0"
         >
-          {t("workflow_eyebrow")}
-        </p>
-        <h2
-          id="workflow-heading"
-          className="krum-landing-h2 font-extrabold"
-          style={{ color: "var(--krum-ink)" }}
-        >
-          {t("workflow_title_prefix")}
-          <span className="krum-serif italic font-normal">
-            {t("workflow_title_serif")}
-          </span>
-        </h2>
+          {isPaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+          <span>{t(isPaused ? "workflow_play_motion" : "workflow_pause_motion")}</span>
+        </button>
       </div>
 
-      <ol className="grid grid-cols-1 md:grid-cols-3 gap-5 list-none p-0 m-0">
+      <ol
+        className="krum-workflow-list grid grid-cols-1 md:grid-cols-3 gap-5 list-none p-0 m-0"
+        data-paused={isPaused ? "true" : undefined}
+      >
         {steps.map((step) => (
           <li
             key={step.num}

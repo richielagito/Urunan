@@ -29,11 +29,11 @@ const resources = {
       nav_features: "Fitur",
       nav_privacy: "Privasi",
       landing_badge: "Gratis • Tanpa Akun • Privat",
-      landing_title_prefix: "Patungan bareng temen, ",
-      landing_title_serif: "adil sampai rupiah terakhir.",
+      landing_title_prefix: "Makan bareng seru,",
+      landing_title_serif: "split bill-nya juga.",
       landing_desc:
-        "Tarik menu ke teman, scan struk pakai AI, lalu kirim rekap rapi lengkap dengan logo bank & QR — gratis tanpa bikin akun.",
-      landing_trust_line: "Gratis selamanya · Tanpa login · 100% di browser",
+        "Foto struk atau tap siapa pesan apa. Pajak, servis, dan nomor rekening otomatis beres — tinggal kirim ke grup.",
+      landing_trust_line: "Gratis · Tanpa akun · Langsung di browser",
       landing_cta: "Cobain Krum Gratis",
       landing_cta_prefix: "Cobain",
       landing_cta_suffix: "Gratis",
@@ -61,6 +61,8 @@ const resources = {
       workflow_3_title: "Kirim rekap & lunas",
       workflow_3_desc:
         "Bagikan gambar HD, teks WhatsApp, atau QR ringkas lengkap dengan logo bank & tombol salin nomor rekening.",
+      workflow_pause_motion: "Jeda animasi",
+      workflow_play_motion: "Putar animasi",
       craft_math_eyebrow: "PRESISI & SERU",
       craft_math_title: "Gelar seru tanpa salah hitung serupiah pun",
       craft_math_desc:
@@ -309,11 +311,11 @@ const resources = {
       nav_features: "Features",
       nav_privacy: "Privacy",
       landing_badge: "Free • Zero Accounts • Private",
-      landing_title_prefix: "Split the hangout tab, ",
-      landing_title_serif: "down to the last crumb.",
+      landing_title_prefix: "Dinner was fun.",
+      landing_title_serif: "Splitting it should be too.",
       landing_desc:
-        "Tap who ate what, scan receipts with AI, and drop a crisp recap with bank logos & QR into group chat — free, zero sign-up.",
-      landing_trust_line: "Free forever · Zero accounts · 100% in your browser",
+        "Snap the receipt or tap who ordered what. Tax, service, and bank details sort themselves out — ready for the group chat.",
+      landing_trust_line: "Free · No sign-up · Right in your browser",
       landing_cta: "Try Krum Free",
       landing_cta_prefix: "Try",
       landing_cta_suffix: "Free",
@@ -341,6 +343,8 @@ const resources = {
       workflow_3_title: "Share recap & settle",
       workflow_3_desc:
         "Send HD images, WhatsApp text, or compact QR codes complete with bank logos & account-only copy.",
+      workflow_pause_motion: "Pause animation",
+      workflow_play_motion: "Play animation",
       craft_math_eyebrow: "PRECISION & PLAY",
       craft_math_title: "Playful titles with zero rounding drift",
       craft_math_desc:

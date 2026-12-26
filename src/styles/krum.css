@@ -813,11 +813,475 @@
     border: 1px solid var(--krum-border);
     border-radius: 16px;
   }
+
+  .krum-workflow-list[data-paused="true"],
+  .krum-workflow-list[data-paused="true"] * {
+    animation-play-state: paused !important;
+  }
+
+  .krum-wf-scan-beam {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 24px;
+    pointer-events: none;
+    transform: translateY(46px);
+    opacity: 0.72;
+  }
+
+  .krum-wf-scan-beam-wash {
+    height: 22px;
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--krum-accent) 20%, transparent),
+      transparent
+    );
+  }
+
+  .krum-wf-scan-beam-line {
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--krum-accent), transparent);
+  }
+
+  .krum-wf-svg-scale {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
+  }
+
+  /* Stage 01: AI Receipt Scan */
+  @keyframes krumWfScanSweep {
+    0% {
+      transform: translateY(-24px);
+      opacity: 0;
+    }
+    8% {
+      transform: translateY(8px);
+      opacity: 1;
+    }
+    66% {
+      transform: translateY(112px);
+      opacity: 1;
+    }
+    76%,
+    100% {
+      transform: translateY(126px);
+      opacity: 0;
+    }
+  }
+
+  @keyframes krumWfRowExtract1 {
+    0%,
+    16% {
+      opacity: 0.52;
+      transform: translateX(-2px);
+    }
+    24%,
+    88% {
+      opacity: 1;
+      transform: translateX(0);
+    }
+    96%,
+    100% {
+      opacity: 0.52;
+      transform: translateX(-2px);
+    }
+  }
+
+  @keyframes krumWfRowExtract2 {
+    0%,
+    32% {
+      opacity: 0.52;
+      transform: translateX(-2px);
+    }
+    40%,
+    88% {
+      opacity: 1;
+      transform: translateX(0);
+    }
+    96%,
+    100% {
+      opacity: 0.52;
+      transform: translateX(-2px);
+    }
+  }
+
+  @keyframes krumWfRowExtract3 {
+    0%,
+    48% {
+      opacity: 0.52;
+      transform: translateX(-2px);
+    }
+    56%,
+    88% {
+      opacity: 1;
+      transform: translateX(0);
+    }
+    96%,
+    100% {
+      opacity: 0.52;
+      transform: translateX(-2px);
+    }
+  }
+
+  @keyframes krumWfCheckPop1 {
+    0%,
+    18% {
+      opacity: 0.25;
+      transform: scale(0.7);
+    }
+    25% {
+      opacity: 1;
+      transform: scale(1.18);
+    }
+    31%,
+    88% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    96%,
+    100% {
+      opacity: 0.25;
+      transform: scale(0.7);
+    }
+  }
+
+  @keyframes krumWfCheckPop2 {
+    0%,
+    34% {
+      opacity: 0.25;
+      transform: scale(0.7);
+    }
+    41% {
+      opacity: 1;
+      transform: scale(1.18);
+    }
+    47%,
+    88% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    96%,
+    100% {
+      opacity: 0.25;
+      transform: scale(0.7);
+    }
+  }
+
+  @keyframes krumWfCheckPop3 {
+    0%,
+    50% {
+      opacity: 0.25;
+      transform: scale(0.7);
+    }
+    57% {
+      opacity: 1;
+      transform: scale(1.18);
+    }
+    63%,
+    88% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    96%,
+    100% {
+      opacity: 0.25;
+      transform: scale(0.7);
+    }
+  }
+
+  @keyframes krumWfAiPulse {
+    0%,
+    62%,
+    80%,
+    100% {
+      transform: scale(1);
+    }
+    70% {
+      transform: scale(1.08);
+    }
+  }
+
+  .krum-wf-scan-beam {
+    animation: krumWfScanSweep 4.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  .krum-wf-scan-row-1 {
+    animation: krumWfRowExtract1 4.8s ease-out infinite;
+  }
+
+  .krum-wf-scan-row-2 {
+    animation: krumWfRowExtract2 4.8s ease-out infinite;
+  }
+
+  .krum-wf-scan-row-3 {
+    animation: krumWfRowExtract3 4.8s ease-out infinite;
+  }
+
+  .krum-wf-check-1 {
+    animation: krumWfCheckPop1 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .krum-wf-check-2 {
+    animation: krumWfCheckPop2 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .krum-wf-check-3 {
+    animation: krumWfCheckPop3 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .krum-wf-ai-pill {
+    animation: krumWfAiPulse 4.8s ease-in-out infinite;
+  }
+
+  /* Stage 02: Physics Canvas Tethers */
+  @keyframes krumWfTether1 {
+    0%,
+    8% {
+      stroke-dashoffset: 100;
+      opacity: 0.3;
+    }
+    28%,
+    84% {
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+    96%,
+    100% {
+      stroke-dashoffset: 100;
+      opacity: 0.3;
+    }
+  }
+
+  @keyframes krumWfTether2 {
+    0%,
+    30% {
+      stroke-dashoffset: 100;
+      opacity: 0.3;
+    }
+    52%,
+    84% {
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+    96%,
+    100% {
+      stroke-dashoffset: 100;
+      opacity: 0.3;
+    }
+  }
+
+  @keyframes krumWfBead1 {
+    0%,
+    22% {
+      transform: scale(0.55);
+      opacity: 0.35;
+    }
+    30% {
+      transform: scale(1.22);
+      opacity: 1;
+    }
+    38%,
+    84% {
+      transform: scale(1);
+      opacity: 1;
+    }
+    96%,
+    100% {
+      transform: scale(0.55);
+      opacity: 0.35;
+    }
+  }
+
+  @keyframes krumWfBead2 {
+    0%,
+    46% {
+      transform: scale(0.55);
+      opacity: 0.35;
+    }
+    54% {
+      transform: scale(1.22);
+      opacity: 1;
+    }
+    62%,
+    84% {
+      transform: scale(1);
+      opacity: 1;
+    }
+    96%,
+    100% {
+      transform: scale(0.55);
+      opacity: 0.35;
+    }
+  }
+
+  @keyframes krumWfNode1 {
+    0%,
+    26%,
+    42%,
+    100% {
+      transform: scale(1);
+    }
+    33% {
+      transform: scale(1.07);
+    }
+  }
+
+  @keyframes krumWfNode2 {
+    0%,
+    50%,
+    66%,
+    100% {
+      transform: scale(1);
+    }
+    57% {
+      transform: scale(1.07);
+    }
+  }
+
+  @keyframes krumWfItemPulse {
+    0%,
+    2%,
+    16%,
+    100% {
+      transform: scale(1);
+    }
+    8% {
+      transform: scale(1.04);
+    }
+  }
+
+  .krum-wf-tether-1 {
+    stroke-dasharray: 100;
+    animation: krumWfTether1 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .krum-wf-tether-2 {
+    stroke-dasharray: 100;
+    animation: krumWfTether2 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .krum-wf-bead-1 {
+    animation: krumWfBead1 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .krum-wf-bead-2 {
+    animation: krumWfBead2 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .krum-wf-node-1 {
+    animation: krumWfNode1 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .krum-wf-node-2 {
+    animation: krumWfNode2 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .krum-wf-item-node {
+    animation: krumWfItemPulse 4.8s ease-in-out infinite;
+  }
+
+  /* Stage 03: Export Pills & Copied Toast */
+  @keyframes krumWfPill1 {
+    0%,
+    4%,
+    26%,
+    100% {
+      transform: translateY(0) scale(1);
+      opacity: 0.82;
+    }
+    14% {
+      transform: translateY(-3px) scale(1.05);
+      opacity: 1;
+    }
+  }
+
+  @keyframes krumWfPill2 {
+    0%,
+    26%,
+    48%,
+    100% {
+      transform: translateY(0) scale(1);
+      opacity: 0.82;
+    }
+    36% {
+      transform: translateY(-3px) scale(1.05);
+      opacity: 1;
+    }
+  }
+
+  @keyframes krumWfPill3 {
+    0%,
+    48%,
+    70%,
+    100% {
+      transform: translateY(0) scale(1);
+      opacity: 0.82;
+    }
+    58% {
+      transform: translateY(-3px) scale(1.05);
+      opacity: 1;
+    }
+  }
+
+  @keyframes krumWfToastPop {
+    0%,
+    60% {
+      opacity: 0.62;
+      transform: translateY(4px) scale(0.96);
+    }
+    70% {
+      opacity: 1;
+      transform: translateY(0) scale(1.04);
+    }
+    76%,
+    90% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    97%,
+    100% {
+      opacity: 0.62;
+      transform: translateY(4px) scale(0.96);
+    }
+  }
+
+  @keyframes krumWfToastCheck {
+    0%,
+    66%,
+    80%,
+    100% {
+      transform: scale(1);
+    }
+    72% {
+      transform: scale(1.25);
+    }
+  }
+
+  .krum-wf-pill-1 {
+    animation: krumWfPill1 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .krum-wf-pill-2 {
+    animation: krumWfPill2 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .krum-wf-pill-3 {
+    animation: krumWfPill3 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .krum-wf-toast {
+    animation: krumWfToastPop 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .krum-wf-toast-check {
+    animation: krumWfToastCheck 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
   }
 
   @supports ((animation-timeline: view()) and (animation-range: entry)) {

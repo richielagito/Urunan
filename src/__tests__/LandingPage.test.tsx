@@ -92,13 +92,47 @@ describe("LandingPage redesign", () => {
     fireEvent.click(screen.getByRole("button", { name: "EN" }));
     expect(document.documentElement.lang).toBe("en");
     expect(
-      screen.getByRole("heading", { level: 1, name: /Split the hangout tab/i })
+      screen.getByRole("heading", {
+        level: 1,
+        name: /Dinner was fun\.\s*Splitting it should be too\./i,
+      })
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "ID" }));
     expect(document.documentElement.lang).toBe("id");
     expect(
-      screen.getByRole("heading", { level: 1, name: /Patungan bareng temen/i })
+      screen.getByRole("heading", {
+        level: 1,
+        name: /Makan bareng seru,\s*split bill-nya juga\./i,
+      })
+    ).toBeInTheDocument();
+  });
+
+  it("toggles Cara Kerja workflow animations via accessible pause/play control without aria-pressed", () => {
+    renderLanding();
+
+    const workflowSection = document.getElementById("cara-kerja") as HTMLElement;
+    expect(workflowSection).not.toBeNull();
+    const list = within(workflowSection).getByRole("list");
+    expect(list).not.toHaveAttribute("data-paused");
+
+    const pauseBtn = within(workflowSection).getByRole("button", { name: /Jeda animasi/i });
+    expect(pauseBtn).not.toHaveAttribute("aria-pressed");
+
+    fireEvent.click(pauseBtn);
+    const playBtn = within(workflowSection).getByRole("button", { name: /Putar animasi/i });
+    expect(playBtn).not.toHaveAttribute("aria-pressed");
+    expect(list).toHaveAttribute("data-paused", "true");
+
+    fireEvent.click(playBtn);
+    expect(
+      within(workflowSection).getByRole("button", { name: /Jeda animasi/i })
+    ).toBeInTheDocument();
+    expect(list).not.toHaveAttribute("data-paused");
+
+    fireEvent.click(screen.getByRole("button", { name: "EN" }));
+    expect(
+      within(workflowSection).getByRole("button", { name: /Pause animation/i })
     ).toBeInTheDocument();
   });
 });

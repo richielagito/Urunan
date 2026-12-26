@@ -73,11 +73,11 @@ export default function LandingPage() {
         {/* Editorial Hero + Live Interactive Playground */}
         <section className="w-full max-w-6xl mx-auto px-5 sm:px-8 pt-12 sm:pt-20 pb-6 flex flex-col items-center text-center">
           <h1
-            className="krum-landing-h1 font-extrabold max-w-4xl"
+            className="krum-landing-h1 font-extrabold max-w-4xl text-balance"
             style={{ color: "var(--krum-ink)" }}
           >
-            {t("landing_title_prefix")}
-            <span className="krum-serif italic font-normal">
+            <span className="block">{t("landing_title_prefix")}</span>{" "}
+            <span className="krum-serif italic font-normal block mt-0.5">
               {t("landing_title_serif")}
             </span>
           </h1>
