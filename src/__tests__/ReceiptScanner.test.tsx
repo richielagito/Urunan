@@ -81,6 +81,9 @@ describe("ReceiptScanner morphing Tambah Item card", () => {
     // Whole card morphed into streamlined scanning state
     expect(card).toHaveAttribute("data-scan-status", "scanning");
     expect(screen.queryByLabelText("Nama item")).not.toBeInTheDocument();
+    expect(card.querySelector(".krum-scan-dot")).toBeNull();
+    expect(card.querySelector(".krum-scan-card-beam")).not.toBeNull();
+    expect(card.querySelector(".krum-scan-card-beam-line")).not.toBeNull();
     expect(card.querySelector(".krum-scan-stage-in")?.textContent).toContain("Memproses foto...");
     expect(screen.queryByText("Memindai struk…")).not.toBeInTheDocument();
     expect(screen.queryByText("Kamu tetap bisa lanjut edit")).not.toBeInTheDocument();
@@ -101,12 +104,13 @@ describe("ReceiptScanner morphing Tambah Item card", () => {
 
     expect(card).toHaveAttribute("data-scan-status", "success");
     expect(screen.getByText("Struk Berhasil Dibaca")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tambah item" })).not.toBeInTheDocument();
     expect(onParsedItems).toHaveBeenCalledTimes(1);
     expect(onNotify).toHaveBeenCalledWith("1 item berhasil ditambahkan!");
 
-    // Auto-returns smoothly to idle after 2200ms
+    // Auto-returns smoothly to idle after 1800ms
     act(() => {
-      vi.advanceTimersByTime(2250);
+      vi.advanceTimersByTime(1850);
     });
 
     expect(card).toHaveAttribute("data-scan-status", "idle");

@@ -24,7 +24,7 @@ interface ReceiptScannerProps {
   renderIdle?: (scanTrigger: React.ReactNode) => React.ReactNode;
 }
 
-const SUCCESS_RETURN_MS = 2200;
+const SUCCESS_RETURN_MS = 1800;
 
 interface ScanProgressViewProps {
   previewUrl: string | null;
@@ -49,10 +49,11 @@ function ScanProgressView({
       <div className="krum-scan-card-ambient" aria-hidden="true" />
 
       <div
-        className="relative w-14 h-[74px] rounded-xl overflow-hidden border shrink-0 flex items-center justify-center"
+        className="relative w-14 h-[74px] rounded-xl overflow-hidden shrink-0 flex items-center justify-center"
         style={{
-          borderColor: "color-mix(in srgb, var(--krum-accent) 42%, var(--krum-border-strong))",
+          border: "1px solid var(--krum-border)",
           background: "var(--krum-surface)",
+          boxShadow: "0 6px 18px rgba(26, 26, 26, 0.06)",
         }}
       >
         {previewUrl ? (
@@ -62,7 +63,10 @@ function ScanProgressView({
               alt="Receipt preview"
               className="w-full h-full object-cover"
             />
-            <div className="krum-scan-card-laser" aria-hidden="true" />
+            <div className="krum-scan-card-beam" aria-hidden="true">
+              <div className="krum-scan-card-beam-wash" />
+              <div className="krum-scan-card-beam-line" />
+            </div>
           </>
         ) : (
           <Camera className="size-5" style={{ color: "var(--krum-accent)" }} />
@@ -71,15 +75,12 @@ function ScanProgressView({
 
       <div className="relative flex-1 min-w-0 flex flex-col justify-center gap-2.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="krum-scan-dot" aria-hidden="true" />
-            <span
-              className="text-[13px] font-bold tracking-tight truncate"
-              style={{ color: "var(--krum-ink)" }}
-            >
-              {progressText || t("scan_stage_1")}
-            </span>
-          </div>
+          <span
+            className="text-[13px] font-bold tracking-tight truncate"
+            style={{ color: "var(--krum-ink)" }}
+          >
+            {progressText || t("scan_stage_1")}
+          </span>
 
           <button
             type="button"
@@ -123,10 +124,9 @@ function ScanProgressView({
 
 interface ScanSuccessViewProps {
   progressText: string;
-  onReturnIdle: () => void;
 }
 
-function ScanSuccessView({ progressText, onReturnIdle }: ScanSuccessViewProps) {
+function ScanSuccessView({ progressText }: ScanSuccessViewProps) {
   const { t } = useTranslation();
 
   return (
@@ -155,14 +155,6 @@ function ScanSuccessView({ progressText, onReturnIdle }: ScanSuccessViewProps) {
           {progressText}
         </p>
       </div>
-
-      <button
-        type="button"
-        onClick={onReturnIdle}
-        className="krum-btn-secondary px-3 py-1 text-xs mt-0.5"
-      >
-        {t("scan_add_more_btn")}
-      </button>
     </div>
   );
 }
@@ -525,10 +517,7 @@ export default function ReceiptScanner(props: ReceiptScannerProps) {
           onCancel={handleCancel}
         />
       ) : status === "success" ? (
-        <ScanSuccessView
-          progressText={progressText}
-          onReturnIdle={handleReturnIdle}
-        />
+        <ScanSuccessView progressText={progressText} />
       ) : status === "error" ? (
         <ScanErrorView
           error={error ?? t("scan_error")}

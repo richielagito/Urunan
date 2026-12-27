@@ -784,54 +784,29 @@
     animation: krumScanAmbient 2.6s ease-in-out infinite;
   }
 
-  @keyframes krumScanDotPulse {
-    0%,
-    100% {
-      opacity: 1;
-      transform: scale(1);
-    }
-    50% {
-      opacity: 0.45;
-      transform: scale(0.8);
-    }
-  }
-
-  .krum-scan-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 9999px;
-    background: var(--krum-accent);
-    flex-shrink: 0;
-    animation: krumScanDotPulse 1.2s ease-in-out infinite;
-  }
-
-  @keyframes krumScanCardLaser {
-    0% {
-      transform: translateY(-100%);
-    }
-    50% {
-      transform: translateY(150%);
-    }
-    100% {
-      transform: translateY(-100%);
-    }
-  }
-
-  .krum-scan-card-laser {
+  .krum-scan-card-beam {
     position: absolute;
     left: 0;
     right: 0;
     top: 0;
     height: 24px;
-    background: linear-gradient(
-      to bottom,
-      transparent,
-      color-mix(in srgb, var(--krum-accent) 28%, transparent) 85%,
-      var(--krum-accent) 100%
-    );
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--krum-accent) 55%, transparent);
     pointer-events: none;
-    animation: krumScanCardLaser 1.75s ease-in-out infinite;
+    transform: translateY(28px);
+    opacity: 0.72;
+  }
+
+  .krum-scan-card-beam-wash {
+    height: 22px;
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--krum-accent) 26%, transparent),
+      transparent
+    );
+  }
+
+  .krum-scan-card-beam-line {
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--krum-accent), transparent);
   }
 
   @keyframes krumScanSuccessPop {
@@ -862,15 +837,14 @@
     .krum-add-item-card,
     .krum-scan-stage-in,
     .krum-scan-card-ambient,
-    .krum-scan-dot,
-    .krum-scan-card-laser,
+    .krum-scan-card-beam,
     .krum-scan-success-pop {
       animation: none !important;
       transition: none !important;
     }
 
-    .krum-scan-card-laser {
-      transform: translateY(22px);
+    .krum-scan-card-beam {
+      transform: translateY(28px);
     }
 
     .krum-add-item-card ::view-transition-group(*),
@@ -1047,29 +1021,28 @@
     scroll-behavior: smooth;
   }
 
-  @keyframes krumScanLaser {
+  @keyframes krumScanCardSweep {
     0% {
-      transform: translateY(-36px);
+      transform: translateY(-24px);
       opacity: 0;
     }
     10% {
+      transform: translateY(-4px);
       opacity: 1;
     }
-    50% {
-      transform: translateY(144px);
+    70% {
+      transform: translateY(68px);
       opacity: 1;
     }
-    60% {
-      opacity: 0;
-    }
+    82%,
     100% {
-      transform: translateY(-36px);
+      transform: translateY(78px);
       opacity: 0;
     }
   }
 
-  .krum-scan-modal-laser {
-    animation: krumScanLaser 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  .krum-scan-card-beam {
+    animation: krumScanCardSweep 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
 
   /* Stage 01: AI Receipt Scan */
