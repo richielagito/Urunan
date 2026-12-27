@@ -106,7 +106,7 @@ describe("ReceiptScanner morphing Tambah Item card", () => {
     expect(screen.getByText("Struk Berhasil Dibaca")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Tambah item" })).not.toBeInTheDocument();
     expect(onParsedItems).toHaveBeenCalledTimes(1);
-    expect(onNotify).toHaveBeenCalledWith("1 item berhasil ditambahkan!");
+    expect(onNotify).not.toHaveBeenCalled();
 
     // Auto-returns smoothly to idle after 1800ms
     act(() => {

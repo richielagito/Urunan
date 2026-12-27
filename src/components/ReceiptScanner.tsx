@@ -431,7 +431,6 @@ export default function ReceiptScanner(props: ReceiptScannerProps) {
       if (result.items.length > 0) {
         const doneText = t("scan_done", { count: result.items.length });
         onParsedItems(result.items);
-        onNotify?.(doneText);
         transitionTo(() => {
           setProgressPct(100);
           setProgressText(doneText);
