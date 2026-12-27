@@ -517,6 +517,11 @@
     overflow: hidden;
     user-select: none;
     touch-action: none;
+    contain: layout style paint;
+  }
+
+  .krum-canvas-svg[data-dragging="true"] .krum-links-layer {
+    pointer-events: none;
   }
 
   .krum-node-friend {
