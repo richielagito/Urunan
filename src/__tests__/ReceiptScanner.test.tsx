@@ -78,11 +78,13 @@ describe("ReceiptScanner morphing Tambah Item card", () => {
     expect(document.querySelector("dialog")).toBeNull();
     expect(document.querySelector(".krum-scan-toast")).toBeNull();
 
-    // Whole card morphed into scanning state
+    // Whole card morphed into streamlined scanning state
     expect(card).toHaveAttribute("data-scan-status", "scanning");
     expect(screen.queryByLabelText("Nama item")).not.toBeInTheDocument();
-    expect(screen.getByText("Memindai struk…")).toBeInTheDocument();
-    expect(screen.getByText("Kamu tetap bisa lanjut edit")).toBeInTheDocument();
+    expect(card.querySelector(".krum-scan-stage-in")?.textContent).toContain("Memproses foto...");
+    expect(screen.queryByText("Memindai struk…")).not.toBeInTheDocument();
+    expect(screen.queryByText("Kamu tetap bisa lanjut edit")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Batalkan pemindaian" })).toBeInTheDocument();
     expect(screen.getByAltText("Receipt preview")).toHaveAttribute("src", "blob:mock-receipt");
 
     vi.useFakeTimers();
@@ -132,11 +134,11 @@ describe("ReceiptScanner morphing Tambah Item card", () => {
       target: { files: [new File(["img"], "struk.jpg", { type: "image/jpeg" })] },
     });
 
-    expect(await screen.findByText("Memindai struk…")).toBeInTheDocument();
+    const cancelBtn = await screen.findByRole("button", { name: "Batalkan pemindaian" });
     expect(card).toHaveAttribute("data-scan-status", "scanning");
     expect(capturedSignal?.aborted).toBe(false);
 
-    fireEvent.click(screen.getByRole("button", { name: "Batalkan pemindaian" }));
+    fireEvent.click(cancelBtn);
 
     await waitFor(() => {
       expect(capturedSignal?.aborted).toBe(true);

@@ -45,74 +45,55 @@ function ScanProgressView({
   const clampedScale = Math.max(0.08, Math.min(1, progressPct / 100));
 
   return (
-    <div key="scanning" className="krum-scan-stage-in relative flex flex-col gap-3">
+    <div key="scanning" className="krum-scan-stage-in relative flex items-center gap-3.5">
       <div className="krum-scan-card-ambient" aria-hidden="true" />
 
-      <div className="relative flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="krum-scan-dot" aria-hidden="true" />
-          <h3
-            className="text-xs font-extrabold tracking-tight truncate"
-            style={{ color: "var(--krum-ink)" }}
-          >
-            {t("scan_toast_title")}
-          </h3>
-          {elapsedSec >= 3 && (
-            <span
-              className="krum-mono text-[11px] font-semibold px-1.5 py-0.5 rounded-full shrink-0"
-              style={{
-                background: "var(--krum-surface)",
-                border: "1px solid var(--krum-border)",
-                color: "var(--krum-muted)",
-              }}
-            >
-              {t("scan_elapsed_sec", { sec: elapsedSec })}
-            </span>
-          )}
-        </div>
-
-        <button
-          type="button"
-          onClick={onCancel}
-          aria-label={t("scan_cancel_aria")}
-          className="krum-btn-secondary px-2.5 py-1 text-xs shrink-0"
-        >
-          {t("cancel_btn")}
-        </button>
+      <div
+        className="relative w-14 h-[74px] rounded-xl overflow-hidden border shrink-0 flex items-center justify-center"
+        style={{
+          borderColor: "color-mix(in srgb, var(--krum-accent) 42%, var(--krum-border-strong))",
+          background: "var(--krum-surface)",
+        }}
+      >
+        {previewUrl ? (
+          <>
+            <img
+              src={previewUrl}
+              alt="Receipt preview"
+              className="w-full h-full object-cover"
+            />
+            <div className="krum-scan-card-laser" aria-hidden="true" />
+          </>
+        ) : (
+          <Camera className="size-5" style={{ color: "var(--krum-accent)" }} />
+        )}
       </div>
 
-      <div className="relative flex items-center gap-3">
-        <div
-          className="relative w-[52px] h-[68px] rounded-xl overflow-hidden border shrink-0 flex items-center justify-center"
-          style={{
-            borderColor: "color-mix(in srgb, var(--krum-accent) 42%, var(--krum-border-strong))",
-            background: "var(--krum-surface)",
-          }}
-        >
-          {previewUrl ? (
-            <>
-              <img
-                src={previewUrl}
-                alt="Receipt preview"
-                className="w-full h-full object-cover"
-              />
-              <div className="krum-scan-card-laser" aria-hidden="true" />
-            </>
-          ) : (
-            <Camera className="size-5" style={{ color: "var(--krum-accent)" }} />
-          )}
-        </div>
-
-        <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-          <div
-            className="text-xs font-bold truncate"
-            style={{ color: "var(--krum-accent)" }}
-          >
-            {progressText || t("scan_stage_1")}
+      <div className="relative flex-1 min-w-0 flex flex-col justify-center gap-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="krum-scan-dot" aria-hidden="true" />
+            <span
+              className="text-[13px] font-bold tracking-tight truncate"
+              style={{ color: "var(--krum-ink)" }}
+            >
+              {progressText || t("scan_stage_1")}
+            </span>
           </div>
 
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label={t("scan_cancel_aria")}
+            className="krum-btn-secondary px-2.5 py-1 text-xs shrink-0"
+          >
+            {t("cancel_btn")}
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2.5">
           <div
-            className="w-full h-1.5 rounded-full overflow-hidden"
+            className="flex-1 h-1.5 rounded-full overflow-hidden"
             style={{
               background: "color-mix(in srgb, var(--krum-accent) 14%, var(--krum-surface))",
             }}
@@ -126,9 +107,14 @@ function ScanProgressView({
             />
           </div>
 
-          <p className="text-[11px] truncate" style={{ color: "var(--krum-muted)" }}>
-            {t("scan_toast_nonblocking")}
-          </p>
+          {elapsedSec >= 3 && (
+            <span
+              className="krum-mono text-[11px] font-semibold shrink-0"
+              style={{ color: "var(--krum-muted)" }}
+            >
+              {t("scan_elapsed_sec", { sec: elapsedSec })}
+            </span>
+          )}
         </div>
       </div>
     </div>

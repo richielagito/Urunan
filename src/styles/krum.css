@@ -724,6 +724,11 @@
   }
 
   .krum-add-item-card[data-scan-status="scanning"] {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 14px;
+    min-height: 106px;
     background: color-mix(in srgb, var(--krum-accent-soft) 52%, var(--krum-surface));
     border-color: color-mix(in srgb, var(--krum-accent) 45%, var(--krum-border));
     box-shadow: 0 8px 24px color-mix(in srgb, var(--krum-accent) 12%, transparent);
