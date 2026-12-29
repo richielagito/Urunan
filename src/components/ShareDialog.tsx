@@ -25,10 +25,16 @@ export default function ShareDialog({
 }: ShareDialogProps) {
   const { t } = useTranslation();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [qrDataUrl, setQrDataUrl] = useState<string>("");
-  const [qrError, setQrError] = useState<boolean>(false);
+  const [qrState, setQrState] = useState<{
+    url: string;
+    dataUrl: string;
+    error: boolean;
+  }>({ url: "", dataUrl: "", error: false });
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const copiedTimerRef = useRef<number | null>(null);
+
+  const currentQrDataUrl = qrState.url === shareUrl ? qrState.dataUrl : "";
+  const qrError = qrState.url === shareUrl && qrState.error;
 
   useEffect(() => {
     return () => {
@@ -78,14 +84,13 @@ export default function ShareDialog({
   useEffect(() => {
     if (!open || !shareUrl) return;
     let cancelled = false;
-    setQrError(false);
 
     generateQrDataUrl(shareUrl)
       .then((dataUrl) => {
-        if (!cancelled) setQrDataUrl(dataUrl);
+        if (!cancelled) setQrState({ url: shareUrl, dataUrl, error: false });
       })
       .catch(() => {
-        if (!cancelled) setQrError(true);
+        if (!cancelled) setQrState({ url: shareUrl, dataUrl: "", error: true });
       });
 
     return () => {
@@ -161,9 +166,9 @@ export default function ShareDialog({
               <span className="text-xs text-center" style={{ color: "var(--krum-muted)" }}>
                 {t("qr_error")}
               </span>
-            ) : qrDataUrl ? (
+            ) : currentQrDataUrl ? (
               <img
-                src={qrDataUrl}
+                src={currentQrDataUrl}
                 alt="Krum Share QR Code"
                 width={240}
                 height={240}

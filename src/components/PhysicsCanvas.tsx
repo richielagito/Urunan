@@ -15,7 +15,7 @@ import {
   Trash2,
   X,
   Info,
-  Sparkles,
+  ArrowRight,
   Users,
   Check,
 } from "lucide-react";
@@ -23,6 +23,10 @@ import { useTranslation } from "react-i18next";
 import type { BillSession, SplitCalculation } from "@/types/bill";
 import { formatRupiah } from "@/lib/format";
 import QuickAssignDock from "@/components/QuickAssignDock";
+import {
+  CanvasEmptyOnboarding,
+  CanvasNextStepBanner,
+} from "@/components/canvas/CanvasOnboarding";
 import {
   FIT_MAX_ZOOM,
   FRIEND_HEIGHT,
@@ -65,6 +69,10 @@ interface PhysicsCanvasProps {
   onSplitItemWithAll: (itemId: string) => void;
   onSplitUnassignedItems: () => void;
   onClearActiveBill: () => void;
+  onStartAddItem?: () => void;
+  onStartAddCrew?: () => void;
+  onLoadSampleBill?: () => void;
+  onGoToRecap?: () => void;
 }
 
 interface GestureEventLike extends UIEvent {
@@ -116,6 +124,10 @@ export default function PhysicsCanvas({
   onSplitItemWithAll,
   onSplitUnassignedItems,
   onClearActiveBill,
+  onStartAddItem,
+  onStartAddCrew,
+  onLoadSampleBill,
+  onGoToRecap,
 }: PhysicsCanvasProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -142,7 +154,13 @@ export default function PhysicsCanvas({
   const lastBillIdRef = useRef<string | null>(null);
   const wasVisibleRef = useRef(false);
   const prevFitWidthRef = useRef(0);
+  const prevNodeCountRef = useRef(0);
+  const prevHadBothSidesRef = useRef(false);
   const confirmClearTimerRef = useRef<number | null>(null);
+
+  const isCanvasEmpty = bill.items.length === 0 && bill.participants.length === 0;
+  const hasOnlyItems = bill.items.length > 0 && bill.participants.length === 0;
+  const hasOnlyFriends = bill.participants.length > 0 && bill.items.length === 0;
 
   // Start at 0x0 so we wait for real ResizeObserver dimensions before fitting
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
@@ -255,7 +273,7 @@ export default function PhysicsCanvas({
 
   useLayoutEffect(() => {
     applyViewportTransform(panRef.current, zoomRef.current);
-  }, [applyViewportTransform]);
+  }, [applyViewportTransform, isCanvasEmpty]);
 
   // Measure canvas cleanly with ResizeObserver and keep SVG rect cache fresh
   useEffect(() => {
@@ -591,7 +609,17 @@ export default function PhysicsCanvas({
     paintGraphDom(true);
 
     let rafId: number | null = null;
-    if (isBillSwitch && dimsRef.current.width > 0 && dimsRef.current.height > 0) {
+    const becamePopulated = prevNodeCountRef.current === 0 && nextNodes.length > 0;
+    const hasBothSidesNow = spec.items.length > 0 && spec.participants.length > 0;
+    const completedBothSides = !prevHadBothSidesRef.current && hasBothSidesNow;
+    prevNodeCountRef.current = nextNodes.length;
+    prevHadBothSidesRef.current = hasBothSidesNow;
+
+    if (
+      (isBillSwitch || becamePopulated || completedBothSides) &&
+      dimsRef.current.width > 0 &&
+      dimsRef.current.height > 0
+    ) {
       rafId = window.requestAnimationFrame(() => {
         fitToView(dimsRef.current.width, dimsRef.current.height);
       });
@@ -1239,163 +1267,194 @@ export default function PhysicsCanvas({
       className="krum-canvas-pane krum-canvas-bg"
       style={{ border: "1px solid var(--krum-border)" }}
     >
-      {/* Top Floating Bar */}
-      <div className="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        <div className="flex flex-wrap items-center gap-2 pointer-events-auto">
-          {split.isSplitComplete ? (
-            <div
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap"
-              style={{
-                background: "var(--krum-success-bg)",
-                color: "var(--krum-success-fg)",
-                border:
-                  "1px solid color-mix(in srgb, var(--krum-success-fg) 18%, transparent)",
-                boxShadow: "var(--krum-shadow)",
-              }}
-            >
-              <Check className="size-3.5 shrink-0" />
-              <span>{t("split_status_complete")}</span>
-            </div>
-          ) : (
-            <div
-              className="krum-card inline-flex items-center gap-1.5 p-1 text-xs"
-              style={{ borderRadius: 9999 }}
-            >
-              <span
-                className="px-2.5 py-1 rounded-full font-semibold whitespace-nowrap"
+      {/* Top Floating Bar (hidden when empty to reduce noise) */}
+      {!isCanvasEmpty && (
+        <div className="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+          <div className="flex flex-wrap items-center gap-2 pointer-events-auto">
+            {split.isSplitComplete ? (
+              <div
+                className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap"
                 style={{
-                  background: "var(--krum-warn-bg)",
-                  color: "var(--krum-warn-fg)",
+                  background: "var(--krum-success-bg)",
+                  color: "var(--krum-success-fg)",
+                  border:
+                    "1px solid color-mix(in srgb, var(--krum-success-fg) 18%, transparent)",
+                  boxShadow: "var(--krum-shadow)",
                 }}
               >
-                {t("split_status_partial", { count: split.unassignedItemCount })}
-              </span>
-              {split.unassignedItemCount > 0 && bill.participants.length > 0 && (
-                <button
-                  type="button"
-                  onClick={onSplitUnassignedItems}
-                  className="krum-chip inline-flex items-center gap-1 px-2.5 py-1 rounded-full"
+                <Check className="size-3.5 shrink-0" />
+                <span className={onGoToRecap ? "" : "pr-1.5"}>
+                  {t("split_status_complete")}
+                </span>
+                {onGoToRecap && (
+                  <button
+                    type="button"
+                    onClick={onGoToRecap}
+                    className="ml-1 px-2.5 py-1 rounded-full border-0 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    style={{
+                      background: "var(--krum-success-fg)",
+                      color: "#FFFFFF",
+                    }}
+                  >
+                    <span>{t("canvas_view_recap")}</span>
+                    <ArrowRight className="size-3" />
+                  </button>
+                )}
+              </div>
+            ) : hasOnlyFriends ? (
+              <div
+                className="krum-card inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold whitespace-nowrap"
+                style={{
+                  borderRadius: 9999,
+                  color: "var(--krum-ink)",
+                }}
+              >
+                <Users className="size-3.5 shrink-0" style={{ color: "var(--krum-muted)" }} />
+                <span>{t("canvas_ready_friends", { count: bill.participants.length })}</span>
+              </div>
+            ) : (
+              <div
+                className="krum-card inline-flex items-center gap-1.5 p-1 text-xs"
+                style={{ borderRadius: 9999 }}
+              >
+                <span
+                  className="px-2.5 py-1 rounded-full font-semibold whitespace-nowrap"
                   style={{
-                    borderColor: "var(--krum-accent)",
-                    color: "var(--krum-accent)",
-                    background: "var(--krum-accent-soft)",
+                    background: "var(--krum-warn-bg)",
+                    color: "var(--krum-warn-fg)",
                   }}
                 >
-                  <Users className="size-3" />
-                  <span>{t("split_unassigned_btn")}</span>
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+                  {t("split_status_partial", { count: split.unassignedItemCount })}
+                </span>
+                {split.unassignedItemCount > 0 && bill.participants.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={onSplitUnassignedItems}
+                    className="krum-chip inline-flex items-center gap-1 px-2.5 py-1 rounded-full"
+                    style={{
+                      borderColor: "var(--krum-accent)",
+                      color: "var(--krum-accent)",
+                      background: "var(--krum-accent-soft)",
+                    }}
+                  >
+                    <Users className="size-3" />
+                    <span>{t("split_unassigned_btn")}</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
 
-        <div className="flex items-center gap-1.5 pointer-events-auto">
-          <button
-            type="button"
-            onClick={handleArrange}
-            className="krum-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
-          >
-            <RotateCcw className="size-3.5" />
-            <span className="hidden sm:inline">{t("arrange_btn")}</span>
-          </button>
+          <div className="flex items-center gap-1.5 pointer-events-auto">
+            <button
+              type="button"
+              onClick={handleArrange}
+              aria-label={t("arrange_btn")}
+              title={t("arrange_btn")}
+              className="krum-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
+            >
+              <RotateCcw className="size-3.5" />
+              <span className="hidden sm:inline">{t("arrange_btn")}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (!confirmClear) {
-                setConfirmClear(true);
-                if (confirmClearTimerRef.current !== null) {
-                  window.clearTimeout(confirmClearTimerRef.current);
-                }
-                confirmClearTimerRef.current = window.setTimeout(() => {
-                  setConfirmClear(false);
-                  confirmClearTimerRef.current = null;
-                }, 3000);
-              } else {
-                if (confirmClearTimerRef.current !== null) {
-                  window.clearTimeout(confirmClearTimerRef.current);
-                  confirmClearTimerRef.current = null;
-                }
-                setConfirmClear(false);
-                onSelectItem(null);
-                setSpotlightFriendId(null);
-                onClearActiveBill();
-              }
-            }}
-            className="krum-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
-            style={
-              confirmClear
-                ? {
-                    background: "var(--krum-danger-bg)",
-                    color: "var(--krum-danger-fg)",
-                    borderColor: "transparent",
+            <button
+              type="button"
+              onClick={() => {
+                if (!confirmClear) {
+                  setConfirmClear(true);
+                  if (confirmClearTimerRef.current !== null) {
+                    window.clearTimeout(confirmClearTimerRef.current);
                   }
-                : undefined
-            }
-          >
-            <Trash2 className="size-3.5" />
-            <span className="hidden sm:inline">
-              {confirmClear ? t("reset_confirm_short") : t("clear_bill")}
-            </span>
-          </button>
-        </div>
-      </div>
-
-      {/* Zoom + Fit View Controls */}
-      <div
-        className="absolute top-16 right-3 z-20 krum-card p-1 flex flex-col items-center gap-0.5"
-        style={{ borderRadius: 16 }}
-      >
-        <button
-          type="button"
-          onClick={() => zoomStep(1.18)}
-          className="w-8 h-8 rounded-xl bg-transparent border-0 cursor-pointer inline-flex items-center justify-center hover:bg-black/5"
-          aria-label={t("zoom_in")}
-          title={t("zoom_in")}
-        >
-          <Plus className="size-4" />
-        </button>
-        <span
-          ref={zoomLabelRef}
-          className="krum-mono text-[11px] font-semibold py-0.5 select-none"
-          style={{ color: "var(--krum-muted)" }}
-        />
-        <button
-          type="button"
-          onClick={() => zoomStep(1 / 1.18)}
-          className="w-8 h-8 rounded-xl bg-transparent border-0 cursor-pointer inline-flex items-center justify-center hover:bg-black/5"
-          aria-label={t("zoom_out")}
-          title={t("zoom_out")}
-        >
-          <Minus className="size-4" />
-        </button>
-        <span
-          className="w-5 h-px my-0.5"
-          style={{ background: "var(--krum-border)" }}
-          aria-hidden="true"
-        />
-        <button
-          type="button"
-          onClick={() => fitToView()}
-          className="w-8 h-8 rounded-xl bg-transparent border-0 cursor-pointer inline-flex items-center justify-center hover:bg-black/5"
-          aria-label={t("fit_view")}
-          title={t("fit_view")}
-        >
-          <Maximize2 className="size-3.5" />
-        </button>
-      </div>
-
-      {/* Empty Canvas Prompt */}
-      {bill.items.length === 0 && bill.participants.length === 0 && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none px-6">
-          <div className="krum-card p-6 text-center max-w-xs flex flex-col items-center gap-2">
-            <Sparkles className="size-6" style={{ color: "var(--krum-accent)" }} />
-            <p className="text-sm font-bold">{t("no_items_desc")}</p>
-            <p className="text-xs" style={{ color: "var(--krum-muted)" }}>
-              {t("no_crew_desc")}
-            </p>
+                  confirmClearTimerRef.current = window.setTimeout(() => {
+                    setConfirmClear(false);
+                    confirmClearTimerRef.current = null;
+                  }, 3000);
+                } else {
+                  if (confirmClearTimerRef.current !== null) {
+                    window.clearTimeout(confirmClearTimerRef.current);
+                    confirmClearTimerRef.current = null;
+                  }
+                  setConfirmClear(false);
+                  onSelectItem(null);
+                  setSpotlightFriendId(null);
+                  onClearActiveBill();
+                }
+              }}
+              aria-label={confirmClear ? t("reset_confirm_short") : t("clear_bill")}
+              title={confirmClear ? t("reset_confirm_short") : t("clear_bill")}
+              className="krum-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
+              style={
+                confirmClear
+                  ? {
+                      background: "var(--krum-danger-bg)",
+                      color: "var(--krum-danger-fg)",
+                      borderColor: "transparent",
+                    }
+                  : undefined
+              }
+            >
+              <Trash2 className="size-3.5" />
+              <span className="hidden sm:inline">
+                {confirmClear ? t("reset_confirm_short") : t("clear_bill")}
+              </span>
+            </button>
           </div>
         </div>
+      )}
+
+      {/* Zoom + Fit View Controls (hidden when empty) */}
+      {!isCanvasEmpty && (
+        <div
+          className="absolute top-16 right-3 z-20 krum-card p-1 flex flex-col items-center gap-0.5"
+          style={{ borderRadius: 16 }}
+        >
+          <button
+            type="button"
+            onClick={() => zoomStep(1.18)}
+            className="w-8 h-8 rounded-xl bg-transparent border-0 cursor-pointer inline-flex items-center justify-center hover:bg-black/5"
+            aria-label={t("zoom_in")}
+            title={t("zoom_in")}
+          >
+            <Plus className="size-4" />
+          </button>
+          <span
+            ref={zoomLabelRef}
+            className="krum-mono text-[11px] font-semibold py-0.5 select-none"
+            style={{ color: "var(--krum-muted)" }}
+          />
+          <button
+            type="button"
+            onClick={() => zoomStep(1 / 1.18)}
+            className="w-8 h-8 rounded-xl bg-transparent border-0 cursor-pointer inline-flex items-center justify-center hover:bg-black/5"
+            aria-label={t("zoom_out")}
+            title={t("zoom_out")}
+          >
+            <Minus className="size-4" />
+          </button>
+          <span
+            className="w-5 h-px my-0.5"
+            style={{ background: "var(--krum-border)" }}
+            aria-hidden="true"
+          />
+          <button
+            type="button"
+            onClick={() => fitToView()}
+            className="w-8 h-8 rounded-xl bg-transparent border-0 cursor-pointer inline-flex items-center justify-center hover:bg-black/5"
+            aria-label={t("fit_view")}
+            title={t("fit_view")}
+          >
+            <Maximize2 className="size-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Guided Empty Canvas Onboarding */}
+      {isCanvasEmpty && (
+        <CanvasEmptyOnboarding
+          onStartAddItem={onStartAddItem}
+          onStartAddCrew={onStartAddCrew}
+          onLoadSampleBill={onLoadSampleBill}
+        />
       )}
 
       {/* Interactive SVG Canvas */}
@@ -1467,7 +1526,7 @@ export default function PhysicsCanvas({
         </g>
       </svg>
 
-      {/* Bottom-left Quick Assign Dock OR Spotlight / Hint Pill */}
+      {/* Bottom-left Quick Assign Dock OR Spotlight / Next-Step / Hint Pill */}
       {selectedItem ? (
         <QuickAssignDock
           bill={bill}
@@ -1477,6 +1536,7 @@ export default function PhysicsCanvas({
           onToggleTether={onToggleTether}
           onSplitItemWithAll={onSplitItemWithAll}
           onClearItemTethers={onClearItemTethers}
+          onGoToCrew={onStartAddCrew}
         />
       ) : activeSpotlightId ? (
         <div className="absolute bottom-3 left-3 z-20 max-w-[min(460px,calc(100%-24px))]">
@@ -1507,6 +1567,18 @@ export default function PhysicsCanvas({
             </button>
           </div>
         </div>
+      ) : isCanvasEmpty ? null : hasOnlyItems && onStartAddCrew ? (
+        <CanvasNextStepBanner
+          mode="need-crew"
+          count={bill.items.length}
+          onAction={onStartAddCrew}
+        />
+      ) : hasOnlyFriends && onStartAddItem ? (
+        <CanvasNextStepBanner
+          mode="need-items"
+          count={bill.participants.length}
+          onAction={onStartAddItem}
+        />
       ) : (
         (showHint || isAboutToClear) && (
           <div className="absolute bottom-3 left-3 z-20 max-w-[min(460px,calc(100%-24px))]">

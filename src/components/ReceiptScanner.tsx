@@ -375,8 +375,13 @@ export default function ReceiptScanner(props: ReceiptScannerProps) {
   }, [clearTimers, onNotify, t, transitionTo, updatePreviewUrl]);
 
   const openFilePicker = useCallback(() => {
+    if (!geminiApiKey.trim()) {
+      onRequireSettings();
+      onNotify?.(t("scan_missing_key"));
+      return;
+    }
     fileInputRef.current?.click();
-  }, []);
+  }, [geminiApiKey, onRequireSettings, onNotify, t]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

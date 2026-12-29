@@ -175,4 +175,34 @@ describe("ReceiptScanner morphing Tambah Item card", () => {
       expect(screen.getByLabelText("Nama item")).toBeInTheDocument();
     });
   });
+
+  it("opens settings and notifies immediately when clicking Scan without an API key", () => {
+    const onRequireSettings = vi.fn();
+    const onNotify = vi.fn();
+    render(
+      <ReceiptScanner
+        geminiApiKey=""
+        billName=""
+        onRequireSettings={onRequireSettings}
+        onParsedItems={vi.fn()}
+        onTaxDetected={vi.fn()}
+        onServiceDetected={vi.fn()}
+        onDiscountDetected={vi.fn()}
+        onOtherFeesDetected={vi.fn()}
+        onBillNameDetected={vi.fn()}
+        onNotify={onNotify}
+      />
+    );
+
+    const fileInput = screen.getByLabelText(/Pilih foto struk/i) as HTMLInputElement;
+    const clickSpy = vi.spyOn(fileInput, "click");
+
+    fireEvent.click(screen.getByRole("button", { name: "Scan" }));
+
+    expect(onRequireSettings).toHaveBeenCalledTimes(1);
+    expect(onNotify).toHaveBeenCalledWith(
+      "Masukkan API Key Google AI Studio di Pengaturan terlebih dahulu."
+    );
+    expect(clickSpy).not.toHaveBeenCalled();
+  });
 });

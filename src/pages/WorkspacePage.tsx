@@ -23,8 +23,19 @@ export default function WorkspacePage() {
   const [showSettings, setShowSettings] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [focusRequest, setFocusRequest] = useState<{
+    tab: "items" | "crew";
+    seq: number;
+  }>({ tab: "items", seq: 0 });
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const settingsInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (showSettings) {
+      settingsInputRef.current?.focus();
+    }
+  }, [showSettings]);
 
   useEffect(() => {
     if (store.isReadOnly) return;
@@ -62,6 +73,37 @@ export default function WorkspacePage() {
     setActiveTab(tab);
     setMobileView((prev) => (prev === "canvas" ? prev : tab));
   }, []);
+
+  const navigateToAddItem = useCallback(() => {
+    setActiveTab("items");
+    setMobileView("items");
+    setLayoutMode((prev) => (prev === "canvas" ? "split" : prev));
+    setFocusRequest((prev) => ({ tab: "items", seq: prev.seq + 1 }));
+  }, []);
+
+  const navigateToAddCrew = useCallback(() => {
+    setActiveTab("crew");
+    setMobileView("crew");
+    setLayoutMode((prev) => (prev === "canvas" ? "split" : prev));
+    setFocusRequest((prev) => ({ tab: "crew", seq: prev.seq + 1 }));
+  }, []);
+
+  const navigateToCanvas = useCallback(() => {
+    setMobileView("canvas");
+    setLayoutMode((prev) => (prev === "manage" ? "split" : prev));
+  }, []);
+
+  const navigateToRecap = useCallback(() => {
+    setActiveTab("recap");
+    setMobileView("recap");
+    setLayoutMode((prev) => (prev === "canvas" ? "split" : prev));
+  }, []);
+
+  const handleLoadSampleBill = useCallback(() => {
+    setSelectedItemId(null);
+    store.loadSampleBill();
+    notify(t("onboarding_sample_loaded"));
+  }, [store, notify, t]);
 
   // Keep selectedItemId valid if item is deleted or bill switches
   const validSelectedItemId = store.activeBill.items.some(
@@ -163,7 +205,7 @@ export default function WorkspacePage() {
 
             <button
               type="button"
-              onClick={() => store.createNewBill(t("new_bill_default"))}
+              onClick={() => store.createNewBill("")}
               className="krum-btn-primary py-2.5 px-3.5 text-xs inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
             >
               <span>{t("readonly_promo_cta_prefix")}</span>
@@ -225,11 +267,21 @@ export default function WorkspacePage() {
                 className="text-xs leading-relaxed mt-0.5"
                 style={{ color: "var(--krum-muted)" }}
               >
-                {t("settings_desc")}
+                {t("settings_desc")}{" "}
+                <a
+                  href="https://aistudio.google.com/apikey"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold underline underline-offset-2 whitespace-nowrap"
+                  style={{ color: "var(--krum-accent)" }}
+                >
+                  {t("settings_get_key_link")}
+                </a>
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0 sm:w-[340px]">
               <input
+                ref={settingsInputRef}
                 type="password"
                 value={store.geminiApiKey}
                 onChange={(e) => store.setGeminiApiKey(e.target.value)}
@@ -275,7 +327,10 @@ export default function WorkspacePage() {
           selectedItemId={validSelectedItemId}
           geminiApiKey={store.geminiApiKey}
           shareDialogOpen={shareDialogOpen}
+          itemsFocusSignal={focusRequest.tab === "items" ? focusRequest.seq : 0}
+          crewFocusSignal={focusRequest.tab === "crew" ? focusRequest.seq : 0}
           onChangeTab={handleChangeTab}
+          onGoToCanvas={navigateToCanvas}
           onSetShareDialogOpen={setShareDialogOpen}
           onRequireSettings={() => setShowSettings(true)}
           onSelectItem={setSelectedItemId}
@@ -344,6 +399,10 @@ export default function WorkspacePage() {
           onSplitItemWithAll={store.splitItemWithAll}
           onSplitUnassignedItems={store.splitUnassignedItemsEqually}
           onClearActiveBill={store.clearActiveBill}
+          onStartAddItem={navigateToAddItem}
+          onStartAddCrew={navigateToAddCrew}
+          onLoadSampleBill={handleLoadSampleBill}
+          onGoToRecap={navigateToRecap}
         />
       </main>
 
@@ -382,11 +441,20 @@ export default function WorkspacePage() {
         </button>
         <button
           type="button"
-          className="krum-mobile-nav-item"
+          className="krum-mobile-nav-item relative"
           aria-pressed={mobileView === "recap"}
           onClick={() => handleMobileNav("recap")}
         >
-          <Share2 className="size-4" />
+          <span className="relative inline-flex items-center justify-center">
+            <Share2 className="size-4" />
+            {store.split.isSplitComplete && (
+              <span
+                className="w-1.5 h-1.5 rounded-full absolute -top-0.5 -right-1.5"
+                style={{ background: "var(--krum-success-fg)" }}
+                aria-hidden="true"
+              />
+            )}
+          </span>
           <span>{t("tab_recap")}</span>
         </button>
       </nav>

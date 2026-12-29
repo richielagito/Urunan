@@ -482,3 +482,137 @@ describe("PhysicsCanvas 7-person × 9-item performance", () => {
     expect(onSelectItem).toHaveBeenCalledWith(null);
   });
 });
+
+describe("PhysicsCanvas onboarding & partial states", () => {
+  const EMPTY_BILL: BillSession = {
+    id: "b_empty",
+    billName: "",
+    createdAt: "2026-12-29T00:00:00.000Z",
+    updatedAt: "2026-12-29T00:00:00.000Z",
+    participants: [],
+    items: [],
+    tethers: [],
+    tax: 0,
+    serviceCharge: 0,
+    discount: 0,
+    otherFees: 0,
+    payerId: null,
+    paymentNote: "",
+  };
+
+  it("hides canvas chrome when empty and wires interactive onboarding CTAs", () => {
+    const onStartAddItem = vi.fn();
+    const onStartAddCrew = vi.fn();
+    const onLoadSampleBill = vi.fn();
+
+    const { rerender } = render(
+      <PhysicsCanvas
+        bill={EMPTY_BILL}
+        split={calculateSplit(EMPTY_BILL)}
+        selectedItemId={null}
+        onSelectItem={vi.fn()}
+        onToggleTether={vi.fn()}
+        onAddTether={vi.fn()}
+        onClearItemTethers={vi.fn()}
+        onSplitItemWithAll={vi.fn()}
+        onSplitUnassignedItems={vi.fn()}
+        onClearActiveBill={vi.fn()}
+        onStartAddItem={onStartAddItem}
+        onStartAddCrew={onStartAddCrew}
+        onLoadSampleBill={onLoadSampleBill}
+      />
+    );
+
+    expect(screen.queryByRole("button", { name: /Zoom in|Perbesar/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Arrange|Rapikan/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Clear|Kosongkan/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/0 item belum dibagi|0 unassigned/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Tambah \/ Scan Menu|Add \/ Scan Items/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Tambah Teman|Add Friends/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Muat contoh bill|Load sample bill/i }));
+
+    expect(onStartAddItem).toHaveBeenCalledTimes(1);
+    expect(onStartAddCrew).toHaveBeenCalledTimes(1);
+    expect(onLoadSampleBill).toHaveBeenCalledTimes(1);
+
+    // Transition empty -> populated restores zoom label cleanly
+    rerender(
+      <PhysicsCanvas
+        bill={SAMPLE_BILL}
+        split={calculateSplit(SAMPLE_BILL)}
+        selectedItemId={null}
+        onSelectItem={vi.fn()}
+        onToggleTether={vi.fn()}
+        onAddTether={vi.fn()}
+        onClearItemTethers={vi.fn()}
+        onSplitItemWithAll={vi.fn()}
+        onSplitUnassignedItems={vi.fn()}
+        onClearActiveBill={vi.fn()}
+        onStartAddItem={onStartAddItem}
+        onStartAddCrew={onStartAddCrew}
+        onLoadSampleBill={onLoadSampleBill}
+      />
+    );
+    expect(readZoomPercent()).toBeGreaterThan(0);
+  });
+
+  it("shows contextual next-step banner for items-only and friends-only bills without 0 unassigned pill", () => {
+    const itemsOnly: BillSession = {
+      ...EMPTY_BILL,
+      id: "b_items_only",
+      items: [{ id: "i1", name: "Bakmi Ayam", price: 30000, quantity: 1 }],
+    };
+    const friendsOnly: BillSession = {
+      ...EMPTY_BILL,
+      id: "b_friends_only",
+      participants: [{ id: "p1", name: "Rina", emoji: "🐱", color: "#E85D3F" }],
+    };
+
+    const onStartAddItem = vi.fn();
+    const onStartAddCrew = vi.fn();
+
+    const { rerender } = render(
+      <PhysicsCanvas
+        bill={itemsOnly}
+        split={calculateSplit(itemsOnly)}
+        selectedItemId={null}
+        onSelectItem={vi.fn()}
+        onToggleTether={vi.fn()}
+        onAddTether={vi.fn()}
+        onClearItemTethers={vi.fn()}
+        onSplitItemWithAll={vi.fn()}
+        onSplitUnassignedItems={vi.fn()}
+        onClearActiveBill={vi.fn()}
+        onStartAddItem={onStartAddItem}
+        onStartAddCrew={onStartAddCrew}
+      />
+    );
+
+    expect(screen.getByText(/1 menu siap|1 items ready/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Tambah Teman|Add Friends/i }));
+    expect(onStartAddCrew).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <PhysicsCanvas
+        bill={friendsOnly}
+        split={calculateSplit(friendsOnly)}
+        selectedItemId={null}
+        onSelectItem={vi.fn()}
+        onToggleTether={vi.fn()}
+        onAddTether={vi.fn()}
+        onClearItemTethers={vi.fn()}
+        onSplitItemWithAll={vi.fn()}
+        onSplitUnassignedItems={vi.fn()}
+        onClearActiveBill={vi.fn()}
+        onStartAddItem={onStartAddItem}
+        onStartAddCrew={onStartAddCrew}
+      />
+    );
+
+    expect(screen.queryByText(/0 item belum dibagi|0 unassigned/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/1 teman siap — scan struk|1 friends ready — scan/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Tambah Menu|Add Items/i }));
+    expect(onStartAddItem).toHaveBeenCalledTimes(1);
+  });
+});
