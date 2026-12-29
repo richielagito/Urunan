@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { Receipt, Users, Share2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type {
@@ -466,37 +467,43 @@ export default function WorkspaceSidebar({
         </div>
       </div>
 
-      <ShareDialog
-        open={shareDialogOpen}
-        shareUrl={shareUrl}
-        isDownloadingImage={isDownloadingImage}
-        onClose={() => onSetShareDialogOpen(false)}
-        onCopyLink={handleCopyLink}
-        onShareBill={handleShareBill}
-        onDownloadImage={handleDownloadImage}
-      />
+      {typeof document !== "undefined" &&
+        createPortal(
+          <>
+            <ShareDialog
+              open={shareDialogOpen}
+              shareUrl={shareUrl}
+              isDownloadingImage={isDownloadingImage}
+              onClose={() => onSetShareDialogOpen(false)}
+              onCopyLink={handleCopyLink}
+              onShareBill={handleShareBill}
+              onDownloadImage={handleDownloadImage}
+            />
 
-      {/* Offscreen capture frame for high-DPI JPEG export */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: "fixed",
-          top: -9999,
-          left: -9999,
-          pointerEvents: "none",
-        }}
-      >
-        <div ref={captureRef} className="krum-capture-frame">
-          <ShareRecapCard
-            bill={activeBill}
-            split={split}
-            showBrandHeader
-            defaultExpanded
-            showWatermark
-            isStaticExport
-          />
-        </div>
-      </div>
+            {/* Offscreen capture frame for high-DPI JPEG export */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "fixed",
+                top: -9999,
+                left: -9999,
+                pointerEvents: "none",
+              }}
+            >
+              <div ref={captureRef} className="krum-capture-frame">
+                <ShareRecapCard
+                  bill={activeBill}
+                  split={split}
+                  showBrandHeader
+                  defaultExpanded
+                  showWatermark
+                  isStaticExport
+                />
+              </div>
+            </div>
+          </>,
+          document.body
+        )}
     </aside>
   );
 }

@@ -79,6 +79,23 @@ export function formatRupiah(amount: number): string {
   return rounded < 0 ? `-Rp${absFormatted}` : `Rp${absFormatted}`;
 }
 
+export function formatCompactRupiah(amount: number): string {
+  const rounded = Math.round(Math.abs(amount));
+  const sign = amount < 0 ? "-" : "";
+  if (rounded >= 1_000_000) {
+    const millions = rounded / 1_000_000;
+    const formatted =
+      rounded % 1_000_000 === 0
+        ? String(millions)
+        : millions.toFixed(1).replace(".", ",");
+    return `${sign}${formatted}jt`;
+  }
+  if (rounded >= 1000) {
+    return `${sign}${Math.round(rounded / 1000)}k`;
+  }
+  return `${sign}${rounded}`;
+}
+
 export function formatRupiahInput(value: number | string): string {
   if (
     value === undefined ||
@@ -164,6 +181,151 @@ export function inferItemEmoji(name: string): string {
   }
   if (lower.includes("es krim") || lower.includes("ice cream") || lower.includes("gelato")) {
     return "🍨";
+  }
+  if (
+    lower.includes("gurame") ||
+    lower.includes("ikan") ||
+    lower.includes("kakap") ||
+    lower.includes("lele") ||
+    lower.includes("nila") ||
+    lower.includes("tuna") ||
+    lower.includes("fish")
+  ) {
+    return "🐟";
+  }
+  if (lower.includes("cumi") || lower.includes("squid") || lower.includes("sotong")) {
+    return "🦑";
+  }
+  if (
+    lower.includes("udang") ||
+    lower.includes("shrimp") ||
+    lower.includes("prawn") ||
+    lower.includes("lobster")
+  ) {
+    return "🍤";
+  }
+  if (lower.includes("kepiting") || lower.includes("crab")) {
+    return "🦀";
+  }
+  if (
+    lower.includes("kangkung") ||
+    lower.includes("sayur") ||
+    lower.includes("capcay") ||
+    lower.includes("brokoli") ||
+    lower.includes("bayam") ||
+    lower.includes("salad") ||
+    lower.includes("gado") ||
+    lower.includes("pecel") ||
+    lower.includes("ketoprak") ||
+    lower.includes("lalap")
+  ) {
+    return "🥬";
+  }
+  if (
+    lower.includes("tahu") ||
+    lower.includes("tempe") ||
+    lower.includes("gorengan") ||
+    lower.includes("bakwan") ||
+    lower.includes("mendoan") ||
+    lower.includes("otak") ||
+    lower.includes("pempek") ||
+    lower.includes("batagor") ||
+    lower.includes("cilok") ||
+    lower.includes("cireng")
+  ) {
+    return "🍢";
+  }
+  if (
+    lower.includes("sambal") ||
+    lower.includes("rica") ||
+    lower.includes("balado") ||
+    lower.includes("geprek")
+  ) {
+    return "🌶️";
+  }
+  if (lower.includes("bebek") || lower.includes("duck")) {
+    return "🍗";
+  }
+  if (
+    lower.includes("steak") ||
+    lower.includes("sapi") ||
+    lower.includes("beef") ||
+    lower.includes("rendang") ||
+    lower.includes("iga") ||
+    lower.includes("buntut") ||
+    lower.includes("empal") ||
+    lower.includes("dendeng") ||
+    lower.includes("babi") ||
+    lower.includes("pork") ||
+    lower.includes("wagyu")
+  ) {
+    return "🥩";
+  }
+  if (
+    lower.includes("soto") ||
+    lower.includes("sop") ||
+    lower.includes("sup") ||
+    lower.includes("bakso") ||
+    lower.includes("rawon") ||
+    lower.includes("gulai") ||
+    lower.includes("tongseng") ||
+    lower.includes("curry") ||
+    lower.includes("kari") ||
+    lower.includes("tom yum")
+  ) {
+    return "🍲";
+  }
+  if (
+    lower.includes("martabak") ||
+    lower.includes("waffle") ||
+    lower.includes("pancake") ||
+    lower.includes("crepe")
+  ) {
+    return "🧇";
+  }
+  if (
+    lower.includes("croissant") ||
+    lower.includes("toast") ||
+    lower.includes("brioche") ||
+    lower.includes("pastry")
+  ) {
+    return "🥐";
+  }
+  if (lower.includes("donat") || lower.includes("donut")) {
+    return "🍩";
+  }
+  if (
+    lower.includes("coklat") ||
+    lower.includes("cokelat") ||
+    lower.includes("chocolate")
+  ) {
+    return "🍫";
+  }
+  if (
+    lower.includes("air") ||
+    lower.includes("mineral") ||
+    lower.includes("aqua") ||
+    lower.includes("water")
+  ) {
+    return "💧";
+  }
+  if (
+    lower.includes("bir") ||
+    lower.includes("beer") ||
+    lower.includes("soju") ||
+    lower.includes("wine") ||
+    lower.includes("cocktail")
+  ) {
+    return "🍺";
+  }
+  if (
+    lower.includes("alpukat") ||
+    lower.includes("mangga") ||
+    lower.includes("stroberi") ||
+    lower.includes("smoothie") ||
+    lower.includes("milkshake")
+  ) {
+    return "🥤";
   }
   return "🍽️";
 }

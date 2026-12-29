@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { BillSession, SplitCalculation } from "@/types/bill";
+import { formatRupiah } from "@/lib/format";
 import QuickAssignDock from "@/components/QuickAssignDock";
 import {
   FIT_MAX_ZOOM,
@@ -33,12 +34,13 @@ import {
   MIN_ZOOM,
   VIRTUAL_CENTER,
   buildBezierCurve,
+  buildSilkCurve,
   buildTopologySpecJson,
   clampNode,
+  getBarycenterItemOrder,
   getCanvasBounds,
   getItemDefaultPos,
   getParticipantDefaultPos,
-  getParticipantOrbit,
   resolvePillOverlaps,
   type CanvasBounds,
   type LinkElements,
@@ -146,6 +148,7 @@ export default function PhysicsCanvas({
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [showHint, setShowHint] = useState(true);
   const [hoveredFriendId, setHoveredFriendId] = useState<string | null>(null);
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [spotlightFriendId, setSpotlightFriendId] = useState<string | null>(null);
   const [clearingItemId, setClearingItemId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -167,6 +170,29 @@ export default function PhysicsCanvas({
       }
     };
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      if (spotlightFriendId) {
+        setSpotlightFriendId(null);
+      } else if (selectedItemId) {
+        onSelectItem(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onSelectItem, selectedItemId, spotlightFriendId]);
 
   const dragRef = useRef<DragState>({
     active: false,
@@ -326,11 +352,9 @@ export default function PhysicsCanvas({
       ) {
         continue;
       }
-      const { d, mx, my } = buildBezierCurve(
-        itemNode.x,
-        itemNode.y,
-        partNode.x,
-        partNode.y
+      const { d, mx, my } = buildSilkCurve(
+        { x: partNode.x, y: partNode.y, hw: partNode.hw },
+        { x: itemNode.x, y: itemNode.y, hw: itemNode.hw }
       );
       refs.path?.setAttribute("d", d);
       refs.hit?.setAttribute("d", d);
@@ -353,10 +377,10 @@ export default function PhysicsCanvas({
       if (nodes.length === 0) {
         applyViewportTransform(
           {
-            x: width / 2 - VIRTUAL_CENTER * 0.95,
-            y: height / 2 - VIRTUAL_CENTER * 0.95,
+            x: width / 2 - VIRTUAL_CENTER * INITIAL_ZOOM,
+            y: height / 2 - VIRTUAL_CENTER * INITIAL_ZOOM,
           },
-          0.95
+          INITIAL_ZOOM
         );
         return;
       }
@@ -379,15 +403,15 @@ export default function PhysicsCanvas({
       if (!Number.isFinite(minX) || !Number.isFinite(maxX)) return;
 
       const isNarrow = width < 640;
-      const padTop = isNarrow ? 64 : 66;
-      const padBottom = isNarrow ? 72 : 76;
-      const padLeft = isNarrow ? 16 : 24;
-      const padRight = isNarrow ? 20 : 58;
+      const padTop = isNarrow ? 58 : 66;
+      const padBottom = isNarrow ? 64 : 74;
+      const padLeft = isNarrow ? 12 : 24;
+      const padRight = isNarrow ? 14 : 58;
 
       const safeW = Math.max(120, width - padLeft - padRight);
       const safeH = Math.max(120, height - padTop - padBottom);
-      const boxW = Math.max(180, maxX - minX + 24);
-      const boxH = Math.max(140, maxY - minY + 24);
+      const boxW = Math.max(180, maxX - minX + 18);
+      const boxH = Math.max(140, maxY - minY + 18);
 
       const nextZoom = Math.max(
         MIN_ZOOM,
@@ -412,7 +436,7 @@ export default function PhysicsCanvas({
   // Derive stable topology JSON so price/name/settled edits never rebuild physics
   const topologySpecJson = useMemo(() => buildTopologySpecJson(bill), [bill]);
 
-  // Build / refresh d3-force simulation only when graph topology changes
+  // Build / refresh calm bipartite anchor-guided simulation when topology changes
   useEffect(() => {
     const spec = JSON.parse(topologySpecJson) as TopologySpec;
     const isBillSwitch = lastBillIdRef.current !== spec.billId;
@@ -433,11 +457,12 @@ export default function PhysicsCanvas({
     }
 
     const isNarrow = dimsRef.current.width > 0 && dimsRef.current.width < 640;
-    const orbit = getParticipantOrbit(
-      spec.participants.length,
-      spec.items.length,
-      isNarrow
+    const orderedItemIds = getBarycenterItemOrder(
+      spec.items,
+      spec.participants.map((p) => p.id),
+      spec.links
     );
+
     const nextNodes: SimNode[] = [];
     const nextNodeById = new Map<string, SimNode>();
     let hasUncachedNode = isBillSwitch;
@@ -446,21 +471,23 @@ export default function PhysicsCanvas({
       const def = getParticipantDefaultPos(
         idx,
         spec.participants.length,
-        spec.items.length,
+        orderedItemIds.length,
         isNarrow
       );
       const prev = prevPositionsRef.current.get(p.id);
       const estWidth = Math.max(
         FRIEND_MIN_WIDTH,
-        Math.max(p.nameLen, 10) * 8 + 68
+        Math.max(Math.min(p.nameLen, 10) + 2, 10) * 7.2 + 54
       );
       if (!prev) hasUncachedNode = true;
       const node: SimNode = {
         id: p.id,
         type: "participant",
-        radius: 74,
+        radius: 36,
         hw: estWidth / 2,
         hh: FRIEND_HEIGHT / 2,
+        anchorX: def.x,
+        anchorY: def.y,
         x: prev?.x ?? def.x,
         y: prev?.y ?? def.y,
         vx: prev?.vx ?? 0,
@@ -470,16 +497,18 @@ export default function PhysicsCanvas({
       nextNodeById.set(node.id, node);
     });
 
-    spec.items.forEach((itemId, idx) => {
-      const def = getItemDefaultPos(idx, spec.items.length);
+    orderedItemIds.forEach((itemId, idx) => {
+      const def = getItemDefaultPos(idx, orderedItemIds.length, isNarrow);
       const prev = prevPositionsRef.current.get(itemId);
       if (!prev) hasUncachedNode = true;
       const node: SimNode = {
         id: itemId,
         type: "item",
-        radius: 66,
+        radius: 32,
         hw: ITEM_WIDTH / 2,
         hh: ITEM_HEIGHT / 2,
+        anchorX: def.x,
+        anchorY: def.y,
         x: prev?.x ?? def.x,
         y: prev?.y ?? def.y,
         vx: prev?.vx ?? 0,
@@ -510,53 +539,46 @@ export default function PhysicsCanvas({
 
     const sim = d3
       .forceSimulation<SimNode>(nextNodes)
-      .velocityDecay(0.38)
-      .alphaDecay(0.035)
+      .velocityDecay(0.42)
+      .alphaDecay(0.045)
       .alphaMin(0.015)
       .force(
-        "center",
-        d3.forceCenter(VIRTUAL_CENTER, VIRTUAL_CENTER).strength(0.035)
+        "anchorX",
+        d3.forceX<SimNode>((d) => d.anchorX ?? VIRTUAL_CENTER).strength(0.24)
+      )
+      .force(
+        "anchorY",
+        d3.forceY<SimNode>((d) => d.anchorY ?? VIRTUAL_CENTER).strength(0.24)
       )
       .force(
         "collide",
         d3
           .forceCollide<SimNode>()
-          .radius((d) => d.radius + 14)
-          .strength(0.7)
-          .iterations(3)
-      )
-      .force(
-        "charge",
-        d3.forceManyBody<SimNode>().strength(-95).distanceMax(340)
+          .radius((d) => d.radius)
+          .strength(0.65)
+          .iterations(2)
       )
       .force(
         "link",
         d3
           .forceLink<SimNode, SimLink>(nextLinks)
           .id((d) => d.id)
-          .distance(205)
-          .strength(0.08)
-      )
-      .force(
-        "radial",
-        d3
-          .forceRadial<SimNode>(orbit.orbitR, VIRTUAL_CENTER, VIRTUAL_CENTER)
-          .strength((d) => (d.type === "participant" ? 0.04 : 0.008))
+          .distance(220)
+          .strength(0.02)
       );
 
     // Pre-settle synchronously on fresh bills / new nodes; gently nudge on tether edits
     if (isBillSwitch || (hasUncachedNode && nextNodes.length > 0)) {
       sim.stop();
-      for (let i = 0; i < 65; i += 1) {
+      for (let i = 0; i < 40; i += 1) {
         sim.tick();
         resolvePillOverlaps(nextNodes, 4);
         for (const n of nextNodes) clampNode(n, bounds);
       }
       resolvePillOverlaps(nextNodes, 12);
       for (const n of nextNodes) clampNode(n, bounds);
-      sim.alpha(0.025).restart();
     } else {
-      sim.alpha(0.08);
+      sim.alpha(0.05);
     }
 
     sim.on("tick", () => {
@@ -718,6 +740,20 @@ export default function PhysicsCanvas({
     const isNarrow = dimsRef.current.width > 0 && dimsRef.current.width < 640;
     const nodeMap = simNodeByIdRef.current;
     const bounds = boundsRef.current;
+    const validPartIds = new Set(bill.participants.map((p) => p.id));
+    const validItemIds = new Set(bill.items.map((i) => i.id));
+    const links: Array<[string, string]> = [];
+    for (const tether of bill.tethers) {
+      if (!validItemIds.has(tether.itemId)) continue;
+      for (const pid of tether.participantIds) {
+        if (validPartIds.has(pid)) links.push([tether.itemId, pid]);
+      }
+    }
+    const orderedItemIds = getBarycenterItemOrder(
+      bill.items.map((i) => i.id),
+      bill.participants.map((p) => p.id),
+      links
+    );
 
     bill.participants.forEach((p, idx) => {
       const node = nodeMap.get(p.id);
@@ -725,28 +761,36 @@ export default function PhysicsCanvas({
       const def = getParticipantDefaultPos(
         idx,
         bill.participants.length,
-        bill.items.length,
+        orderedItemIds.length,
         isNarrow
       );
+      node.anchorX = def.x;
+      node.anchorY = def.y;
       node.x = def.x;
       node.y = def.y;
       node.vx = 0;
       node.vy = 0;
+      node.fx = null;
+      node.fy = null;
     });
-    bill.items.forEach((item, idx) => {
-      const node = nodeMap.get(item.id);
+    orderedItemIds.forEach((itemId, idx) => {
+      const node = nodeMap.get(itemId);
       if (!node) return;
-      const def = getItemDefaultPos(idx, bill.items.length);
+      const def = getItemDefaultPos(idx, orderedItemIds.length, isNarrow);
+      node.anchorX = def.x;
+      node.anchorY = def.y;
       node.x = def.x;
       node.y = def.y;
       node.vx = 0;
       node.vy = 0;
+      node.fx = null;
+      node.fy = null;
     });
     const sim = simulationRef.current;
     if (sim) {
       sim.stop();
-      sim.alpha(0.6);
-      for (let i = 0; i < 50; i += 1) {
+      sim.alpha(0.5);
+      for (let i = 0; i < 40; i += 1) {
         sim.tick();
         resolvePillOverlaps(simNodesRef.current, 4);
         for (const n of simNodesRef.current) clampNode(n, bounds);
@@ -791,6 +835,7 @@ export default function PhysicsCanvas({
     dragRef.current = createIdleDragState();
     setSvgDragging(false);
     setHoveredFriendId(null);
+    setHoveredNodeId(null);
     setClearingItemId(null);
   }, [setSvgDragging]);
 
@@ -844,6 +889,7 @@ export default function PhysicsCanvas({
       if (e.button !== 0 && e.pointerType === "mouse") return;
       e.stopPropagation();
       if (registerPointerDown(e)) return;
+      setHoveredNodeId(null);
       dragRef.current = {
         active: true,
         mode,
@@ -866,6 +912,7 @@ export default function PhysicsCanvas({
     if (registerPointerDown(e)) return;
     if (selectedItemId) onSelectItem(null);
     if (spotlightFriendId) setSpotlightFriendId(null);
+    setHoveredNodeId(null);
     dragRef.current = {
       active: true,
       mode: "pan",
@@ -990,10 +1037,13 @@ export default function PhysicsCanvas({
         setClearingItemId(nextClear ? drag.nodeId : null);
       }
 
-      const endX = closestPt ? closestPt.x : pt.x;
+      const endX = closestPt
+        ? closestPt.x
+        : pt.x;
       const endY = closestPt ? closestPt.y : pt.y;
       if (previewPathRef.current) {
-        const { d } = buildBezierCurve(src.x, src.y, endX, endY);
+        const startX = endX <= src.x ? src.x - src.hw : src.x + src.hw;
+        const { d } = buildBezierCurve(startX, src.y, endX, endY);
         previewPathRef.current.setAttribute("d", d);
         previewPathRef.current.setAttribute(
           "stroke",
@@ -1051,13 +1101,17 @@ export default function PhysicsCanvas({
       }
       simulationRef.current?.alphaTarget(0);
       if (!drag.moved) {
-        setSpotlightFriendId((prev) => (prev === drag.nodeId ? null : drag.nodeId));
+        const nextId = spotlightFriendId === drag.nodeId ? null : drag.nodeId;
+        setSpotlightFriendId(nextId);
+        if (nextId && selectedItemId) onSelectItem(null);
       }
     }
 
     if (drag.mode === "connect-item" && drag.nodeId) {
       if (!drag.moved) {
-        onSelectItem(selectedItemId === drag.nodeId ? null : drag.nodeId);
+        const nextItemId = selectedItemId === drag.nodeId ? null : drag.nodeId;
+        if (nextItemId && spotlightFriendId) setSpotlightFriendId(null);
+        onSelectItem(nextItemId);
       } else if (drag.hoverFriendId) {
         onAddTether(drag.nodeId, drag.hoverFriendId);
       } else if (drag.aboutToClear) {
@@ -1080,6 +1134,10 @@ export default function PhysicsCanvas({
     () => new Map(bill.participants.map((p) => [p.id, p])),
     [bill.participants]
   );
+  const validParticipantIds = useMemo(
+    () => new Set(bill.participants.map((p) => p.id)),
+    [bill.participants]
+  );
   const tetherByItemId = useMemo(
     () => new Map(bill.tethers.map((th) => [th.itemId, th])),
     [bill.tethers]
@@ -1088,6 +1146,28 @@ export default function PhysicsCanvas({
     () => new Set(bill.items.map((i) => i.id)),
     [bill.items]
   );
+
+  const { itemAssignedCountMap, totalLinks, spotlightItemCount } = useMemo(() => {
+    const counts = new Map<string, number>();
+    let total = 0;
+    let spotCount = 0;
+    for (const tether of bill.tethers) {
+      if (!itemIdsSet.has(tether.itemId)) continue;
+      const validIds = Array.from(
+        new Set(tether.participantIds.filter((pid) => validParticipantIds.has(pid)))
+      );
+      counts.set(tether.itemId, validIds.length);
+      total += validIds.length;
+      if (activeSpotlightId && validIds.includes(activeSpotlightId)) {
+        spotCount += 1;
+      }
+    }
+    return {
+      itemAssignedCountMap: counts,
+      totalLinks: total,
+      spotlightItemCount: spotCount,
+    };
+  }, [bill.tethers, itemIdsSet, validParticipantIds, activeSpotlightId]);
 
   const selectedItem = bill.items.find((i) => i.id === selectedItemId) ?? null;
   const selectedAssignedIds = useMemo(
@@ -1135,8 +1215,20 @@ export default function PhysicsCanvas({
     }
   }, []);
 
-  const toggleSpotlight = useCallback((participantId: string) => {
-    setSpotlightFriendId((prev) => (prev === participantId ? null : participantId));
+  const toggleSpotlight = useCallback(
+    (participantId: string) => {
+      setSpotlightFriendId((prev) => {
+        const next = prev === participantId ? null : participantId;
+        if (next) onSelectItem(null);
+        return next;
+      });
+    },
+    [onSelectItem]
+  );
+
+  const handleHoverNode = useCallback((nodeId: string | null) => {
+    if (dragRef.current.active || pinchRef.current?.active) return;
+    setHoveredNodeId(nodeId);
   }, []);
 
   const clearLinksLabel = t("clear_links_btn");
@@ -1325,6 +1417,11 @@ export default function PhysicsCanvas({
             itemIdsSet={itemIdsSet}
             clearingItemId={clearingItemId}
             activeSpotlightId={activeSpotlightId}
+            selectedItemId={selectedItemId}
+            totalLinks={totalLinks}
+            participantCount={bill.participants.length}
+            itemAssignedCountMap={itemAssignedCountMap}
+            hoveredNodeId={hoveredNodeId}
             clearLinksLabel={clearLinksLabel}
             registerLinkEl={registerLinkEl}
             onToggleTether={onToggleTether}
@@ -1349,6 +1446,7 @@ export default function PhysicsCanvas({
             activeSpotlightId={activeSpotlightId}
             registerNodeEl={registerNodeEl}
             onStartNodeDrag={startNodeDrag}
+            onHoverNode={handleHoverNode}
             onClearItemTethers={onClearItemTethers}
             onSelectItem={onSelectItem}
           />
@@ -1359,8 +1457,11 @@ export default function PhysicsCanvas({
             badges={split.badges}
             hoveredFriendId={hoveredFriendId}
             activeSpotlightId={activeSpotlightId}
+            selectedItemId={selectedItemId}
+            selectedAssignedIds={selectedAssignedIds}
             registerNodeEl={registerNodeEl}
             onStartNodeDrag={startNodeDrag}
+            onHoverNode={handleHoverNode}
             onToggleSpotlight={toggleSpotlight}
           />
         </g>
@@ -1378,17 +1479,23 @@ export default function PhysicsCanvas({
           onClearItemTethers={onClearItemTethers}
         />
       ) : activeSpotlightId ? (
-        <div className="absolute bottom-3 left-3 z-20 max-w-[min(440px,calc(100%-24px))]">
+        <div className="absolute bottom-3 left-3 z-20 max-w-[min(460px,calc(100%-24px))]">
           <div
             className="krum-card px-3.5 py-2 flex items-center gap-2 text-xs"
-            style={{ borderRadius: 9999 }}
+            style={{
+              borderRadius: 9999,
+              borderColor: participantById.get(activeSpotlightId)?.color,
+            }}
           >
             <span>{participantById.get(activeSpotlightId)?.emoji}</span>
-            <span className="font-semibold">
+            <span className="font-bold">
               {participantById.get(activeSpotlightId)?.name}
             </span>
             <span style={{ color: "var(--krum-muted)" }}>
-              · {t("spotlight_clear")}
+              · {t("spotlight_item_count", { count: spotlightItemCount })} ·
+            </span>
+            <span className="krum-mono font-bold">
+              {formatRupiah(split.individualTotals[activeSpotlightId] ?? 0)}
             </span>
             <button
               type="button"

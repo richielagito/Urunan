@@ -526,6 +526,8 @@
 
   .krum-node-friend {
     cursor: grab;
+    -webkit-user-select: none;
+    user-select: none;
   }
 
   .krum-node-friend:active {
@@ -534,6 +536,8 @@
 
   .krum-node-item {
     cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
   }
 
   .krum-node-item:active {
@@ -551,6 +555,15 @@
     stroke: var(--krum-accent);
     stroke-width: 2.8;
     stroke-opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .krum-node-friend,
+    .krum-node-item,
+    .krum-link-bead,
+    .krum-links-layer path {
+      transition: none !important;
+    }
   }
 
   .krum-bill-name-input {
