@@ -177,11 +177,18 @@ describe("New-user workspace workflow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pengaturan" }));
 
     expect(screen.getByText("Bahasa")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Tutup dialog|Close dialog/i })
+    ).not.toBeInTheDocument();
     const apiKeyInput = screen.getByPlaceholderText("Tempel Gemini API Key di sini");
     expect(document.activeElement).not.toBe(apiKeyInput);
 
     fireEvent.click(screen.getByRole("button", { name: "EN" }));
     expect(screen.getByText("Language")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
+    const settingsBtn = screen.getByRole("button", { name: "Settings" });
+    expect(settingsBtn).toBeInTheDocument();
+
+    fireEvent.click(settingsBtn);
+    expect(screen.queryByText("Language")).not.toBeInTheDocument();
   });
 });

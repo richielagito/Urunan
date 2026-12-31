@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { Sparkles, Receipt, Users, Share2, ArrowRight, X } from "lucide-react";
+import { Sparkles, Receipt, Users, Share2, ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useKrumStore } from "@/hooks/useKrumStore";
 import KrumLogo, { KrumWordmark } from "@/components/KrumLogo";
@@ -266,24 +266,7 @@ export default function WorkspacePage() {
           }}
         >
           <div className="max-w-3xl mx-auto flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-extrabold tracking-tight" style={{ color: "var(--krum-ink)" }}>
-                {t("settings_panel_title")}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowSettings(false)}
-                className="krum-btn-secondary w-7 h-7 inline-flex items-center justify-center shrink-0"
-                aria-label={t("share_dialog_close")}
-              >
-                <X className="size-3.5" />
-              </button>
-            </div>
-
-            <div
-              className="flex items-center justify-between gap-3 pt-2.5"
-              style={{ borderTop: "1px solid var(--krum-border)" }}
-            >
+            <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs font-bold" style={{ color: "var(--krum-ink)" }}>
                   {t("settings_lang_label")}
