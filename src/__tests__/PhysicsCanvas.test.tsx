@@ -8,7 +8,10 @@ import {
   FRIEND_MIN_WIDTH,
   ITEM_HEIGHT,
   ITEM_WIDTH,
+  buildRingSegments,
+  buildSilkCurve,
   clampNode,
+  getBarycenterItemOrder,
   getCanvasBounds,
   getItemDefaultPos,
   getParticipantDefaultPos,
@@ -264,7 +267,7 @@ describe("PhysicsCanvas 7-person × 9-item performance", () => {
     expect(commitCount).toBe(commitsBefore);
   });
 
-  it("places 16 nodes in 2 columns with zero overlaps inside dynamic bounds and never clamps pinned nodes", () => {
+  it("places 16 nodes in clean bipartite columns (1 item col for <=11, 2 for 12+) with zero overlaps inside dynamic bounds and never clamps pinned nodes", () => {
     const pCount = DENSE_BILL.participants.length;
     const iCount = DENSE_BILL.items.length;
     const totalNodes = pCount + iCount;
@@ -273,11 +276,11 @@ describe("PhysicsCanvas 7-person × 9-item performance", () => {
     const nodes: SimNode[] = [
       ...DENSE_BILL.participants.map((p, idx) => {
         const pos = getParticipantDefaultPos(idx, pCount, iCount, false);
-        const w = Math.max(FRIEND_MIN_WIDTH, Math.max(p.name.length, 10) * 8 + 68);
+        const w = Math.max(FRIEND_MIN_WIDTH, Math.max(p.name.length, 10) * 7.2 + 54);
         return {
           id: p.id,
           type: "participant" as const,
-          radius: 74,
+          radius: 36,
           hw: w / 2,
           hh: FRIEND_HEIGHT / 2,
           x: pos.x,
@@ -285,11 +288,11 @@ describe("PhysicsCanvas 7-person × 9-item performance", () => {
         };
       }),
       ...DENSE_BILL.items.map((item, idx) => {
-        const pos = getItemDefaultPos(idx, iCount);
+        const pos = getItemDefaultPos(idx, iCount, false);
         return {
           id: item.id,
           type: "item" as const,
-          radius: 66,
+          radius: 32,
           hw: ITEM_WIDTH / 2,
           hh: ITEM_HEIGHT / 2,
           x: pos.x,
@@ -298,11 +301,24 @@ describe("PhysicsCanvas 7-person × 9-item performance", () => {
       }),
     ];
 
-    // Confirm items split into 2 distinct columns when total > 6
-    const itemXs = new Set(
-      DENSE_BILL.items.map((_, idx) => getItemDefaultPos(idx, iCount).x)
+    // Confirm friends sit left of items and <=11 items stay in 1 crisp column
+    const maxFriendX = Math.max(
+      ...nodes.filter((n) => n.type === "participant").map((n) => (n.x ?? 0) + n.hw)
     );
-    expect(itemXs.size).toBe(2);
+    const minItemX = Math.min(
+      ...nodes.filter((n) => n.type === "item").map((n) => (n.x ?? 0) - n.hw)
+    );
+    expect(maxFriendX).toBeLessThan(minItemX);
+
+    const singleColXs = new Set(
+      DENSE_BILL.items.map((_, idx) => getItemDefaultPos(idx, iCount, false).x)
+    );
+    expect(singleColXs.size).toBe(1);
+
+    const twoColXs = new Set(
+      Array.from({ length: 12 }, (_, idx) => getItemDefaultPos(idx, 12, false).x)
+    );
+    expect(twoColXs.size).toBe(2);
 
     resolvePillOverlaps(nodes, 16);
     for (const node of nodes) {
@@ -330,9 +346,9 @@ describe("PhysicsCanvas 7-person × 9-item performance", () => {
     const pinned: SimNode = {
       id: "dragged",
       type: "participant",
-      radius: 74,
-      hw: 72,
-      hh: 29,
+      radius: 36,
+      hw: 64,
+      hh: 23,
       x: bounds.maxX + 250,
       y: bounds.minY - 180,
       fx: bounds.maxX + 250,
@@ -341,5 +357,265 @@ describe("PhysicsCanvas 7-person × 9-item performance", () => {
     clampNode(pinned, bounds);
     expect(pinned.x).toBe(bounds.maxX + 250);
     expect(pinned.y).toBe(bounds.minY - 180);
+  });
+
+  it("orders items by barycenter near connected friends and floats unassigned items to the top", () => {
+    const ordered = getBarycenterItemOrder(
+      ["iBottom", "iUnassigned", "iTop", "iMid"],
+      ["p1", "p2", "p3"],
+      [
+        ["iBottom", "p3"],
+        ["iTop", "p1"],
+        ["iMid", "p1"],
+        ["iMid", "p3"],
+      ]
+    );
+    expect(ordered).toEqual(["iUnassigned", "iTop", "iMid", "iBottom"]);
+  });
+
+  it("connects silk S-curves to facing edge ports and swaps sides when friend drags past an item", () => {
+    const normal = buildSilkCurve(
+      { x: 800, y: 1000, hw: 64 },
+      { x: 1180, y: 1040, hw: 78 }
+    );
+    expect(normal.sx).toBe(864);
+    expect(normal.ex).toBe(1102);
+
+    const flipped = buildSilkCurve(
+      { x: 1320, y: 1000, hw: 64 },
+      { x: 1100, y: 1040, hw: 78 }
+    );
+    expect(flipped.sx).toBe(1256);
+    expect(flipped.ex).toBe(1178);
+  });
+
+  it("builds segmented ring arc paths only when 2 or more owners share an item", () => {
+    expect(buildRingSegments(["#E85D3F"], 0, 0, 19.5)).toHaveLength(0);
+    const segs2 = buildRingSegments(["#E85D3F", "#2E8B67"], 0, 0, 19.5);
+    expect(segs2).toHaveLength(2);
+    expect(segs2[0].color).toBe("#E85D3F");
+    expect(segs2[1].d).toContain("A 19.50 19.50");
+
+    const segs5 = buildRingSegments(["#111", "#222", "#333", "#444", "#555"], 0, 0, 19.5);
+    expect(segs5).toHaveLength(5);
+  });
+
+  it("hides midpoint beads at rest, blooms focused links on friend or item tap, and dismisses on Escape", () => {
+    const onSelectItem = vi.fn();
+    const { container, rerender } = render(
+      <PhysicsCanvas
+        bill={DENSE_BILL}
+        split={calculateSplit(DENSE_BILL)}
+        selectedItemId={null}
+        onSelectItem={onSelectItem}
+        onToggleTether={vi.fn()}
+        onAddTether={vi.fn()}
+        onClearItemTethers={vi.fn()}
+        onSplitItemWithAll={vi.fn()}
+        onSplitUnassignedItems={vi.fn()}
+        onClearActiveBill={vi.fn()}
+      />
+    );
+
+    // At rest: 0 visible unlink beads
+    const visibleRestingBeads = Array.from(
+      container.querySelectorAll(".krum-link-bead")
+    ).filter((el) => (el as HTMLElement).style.opacity === "1");
+    expect(visibleRestingBeads).toHaveLength(0);
+
+    // All resting lines are whisper-soft (<= 0.30 opacity on dense 42-link bill)
+    const restingPaths = Array.from(
+      container.querySelectorAll(".krum-links-layer path[stroke-opacity]")
+    );
+    expect(restingPaths.length).toBe(42);
+    for (const p of restingPaths) {
+      expect(Number(p.getAttribute("stroke-opacity"))).toBeLessThanOrEqual(0.3);
+    }
+
+    // Tap Richie (keyboard Enter triggers toggleSpotlight cleanly)
+    const richieNode = screen.getByRole("button", { name: /Richie/i });
+    fireEvent.keyDown(richieNode, { key: "Enter" });
+
+    // Richie has 7 links: exactly 7 vivid strokes (>= 0.85) and 7 visible beads
+    const vividAfterFriend = Array.from(
+      container.querySelectorAll(".krum-links-layer path[stroke-opacity]")
+    ).filter((p) => Number(p.getAttribute("stroke-opacity")) >= 0.85);
+    expect(vividAfterFriend).toHaveLength(7);
+    const beadsAfterFriend = Array.from(
+      container.querySelectorAll(".krum-link-bead")
+    ).filter((el) => (el as HTMLElement).style.opacity === "1");
+    expect(beadsAfterFriend).toHaveLength(7);
+
+    // Escape clears friend spotlight
+    fireEvent.keyDown(window, { key: "Escape" });
+    const beadsAfterEsc = Array.from(
+      container.querySelectorAll(".krum-link-bead")
+    ).filter((el) => (el as HTMLElement).style.opacity === "1");
+    expect(beadsAfterEsc).toHaveLength(0);
+
+    // Selecting food item i9 (3 owners) blooms exactly those 3 links and beads
+    rerender(
+      <PhysicsCanvas
+        bill={DENSE_BILL}
+        split={calculateSplit(DENSE_BILL)}
+        selectedItemId="i9"
+        onSelectItem={onSelectItem}
+        onToggleTether={vi.fn()}
+        onAddTether={vi.fn()}
+        onClearItemTethers={vi.fn()}
+        onSplitItemWithAll={vi.fn()}
+        onSplitUnassignedItems={vi.fn()}
+        onClearActiveBill={vi.fn()}
+      />
+    );
+    const vividAfterItem = Array.from(
+      container.querySelectorAll(".krum-links-layer path[stroke-opacity]")
+    ).filter((p) => Number(p.getAttribute("stroke-opacity")) >= 0.85);
+    expect(vividAfterItem).toHaveLength(3);
+    const beadsAfterItem = Array.from(
+      container.querySelectorAll(".krum-link-bead")
+    ).filter((el) => (el as HTMLElement).style.opacity === "1");
+    expect(beadsAfterItem).toHaveLength(3);
+
+    // Escape calls onSelectItem(null)
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onSelectItem).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("PhysicsCanvas onboarding & partial states", () => {
+  const EMPTY_BILL: BillSession = {
+    id: "b_empty",
+    billName: "",
+    createdAt: "2026-12-29T00:00:00.000Z",
+    updatedAt: "2026-12-29T00:00:00.000Z",
+    participants: [],
+    items: [],
+    tethers: [],
+    tax: 0,
+    serviceCharge: 0,
+    discount: 0,
+    otherFees: 0,
+    payerId: null,
+    paymentNote: "",
+  };
+
+  it("hides canvas chrome when empty and wires interactive onboarding CTAs", () => {
+    const onStartAddItem = vi.fn();
+    const onStartAddCrew = vi.fn();
+    const onLoadSampleBill = vi.fn();
+
+    const { container, rerender } = render(
+      <PhysicsCanvas
+        bill={EMPTY_BILL}
+        split={calculateSplit(EMPTY_BILL)}
+        selectedItemId={null}
+        onSelectItem={vi.fn()}
+        onToggleTether={vi.fn()}
+        onAddTether={vi.fn()}
+        onClearItemTethers={vi.fn()}
+        onSplitItemWithAll={vi.fn()}
+        onSplitUnassignedItems={vi.fn()}
+        onClearActiveBill={vi.fn()}
+        onStartAddItem={onStartAddItem}
+        onStartAddCrew={onStartAddCrew}
+        onLoadSampleBill={onLoadSampleBill}
+      />
+    );
+
+    expect(container.querySelector(".krum-onboarding-card")).not.toBeNull();
+    expect(container.querySelector(".krum-onboarding-card.krum-card-float")).toBeNull();
+    expect(container.querySelector(".krum-card-float")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Zoom in|Perbesar/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Arrange|Rapikan/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Clear|Kosongkan/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/0 item belum dibagi|0 unassigned/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Tambah \/ Scan Menu|Add \/ Scan Items/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Tambah Teman|Add Friends/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Muat contoh bill|Load sample bill/i }));
+
+    expect(onStartAddItem).toHaveBeenCalledTimes(1);
+    expect(onStartAddCrew).toHaveBeenCalledTimes(1);
+    expect(onLoadSampleBill).toHaveBeenCalledTimes(1);
+
+    // Transition empty -> populated restores zoom label cleanly
+    rerender(
+      <PhysicsCanvas
+        bill={SAMPLE_BILL}
+        split={calculateSplit(SAMPLE_BILL)}
+        selectedItemId={null}
+        onSelectItem={vi.fn()}
+        onToggleTether={vi.fn()}
+        onAddTether={vi.fn()}
+        onClearItemTethers={vi.fn()}
+        onSplitItemWithAll={vi.fn()}
+        onSplitUnassignedItems={vi.fn()}
+        onClearActiveBill={vi.fn()}
+        onStartAddItem={onStartAddItem}
+        onStartAddCrew={onStartAddCrew}
+        onLoadSampleBill={onLoadSampleBill}
+      />
+    );
+    expect(readZoomPercent()).toBeGreaterThan(0);
+  });
+
+  it("shows contextual next-step banner for items-only and friends-only bills without 0 unassigned pill", () => {
+    const itemsOnly: BillSession = {
+      ...EMPTY_BILL,
+      id: "b_items_only",
+      items: [{ id: "i1", name: "Bakmi Ayam", price: 30000, quantity: 1 }],
+    };
+    const friendsOnly: BillSession = {
+      ...EMPTY_BILL,
+      id: "b_friends_only",
+      participants: [{ id: "p1", name: "Rina", emoji: "🐱", color: "#E85D3F" }],
+    };
+
+    const onStartAddItem = vi.fn();
+    const onStartAddCrew = vi.fn();
+
+    const { rerender } = render(
+      <PhysicsCanvas
+        bill={itemsOnly}
+        split={calculateSplit(itemsOnly)}
+        selectedItemId={null}
+        onSelectItem={vi.fn()}
+        onToggleTether={vi.fn()}
+        onAddTether={vi.fn()}
+        onClearItemTethers={vi.fn()}
+        onSplitItemWithAll={vi.fn()}
+        onSplitUnassignedItems={vi.fn()}
+        onClearActiveBill={vi.fn()}
+        onStartAddItem={onStartAddItem}
+        onStartAddCrew={onStartAddCrew}
+      />
+    );
+
+    expect(screen.getByText(/1 menu siap|1 items ready/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Tambah Teman|Add Friends/i }));
+    expect(onStartAddCrew).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <PhysicsCanvas
+        bill={friendsOnly}
+        split={calculateSplit(friendsOnly)}
+        selectedItemId={null}
+        onSelectItem={vi.fn()}
+        onToggleTether={vi.fn()}
+        onAddTether={vi.fn()}
+        onClearItemTethers={vi.fn()}
+        onSplitItemWithAll={vi.fn()}
+        onSplitUnassignedItems={vi.fn()}
+        onClearActiveBill={vi.fn()}
+        onStartAddItem={onStartAddItem}
+        onStartAddCrew={onStartAddCrew}
+      />
+    );
+
+    expect(screen.queryByText(/0 item belum dibagi|0 unassigned/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/1 teman siap — scan struk|1 friends ready — scan/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Tambah Menu|Add Items/i }));
+    expect(onStartAddItem).toHaveBeenCalledTimes(1);
   });
 });

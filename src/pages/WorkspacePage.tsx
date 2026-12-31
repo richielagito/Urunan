@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { Sparkles, Receipt, Users, Share2, ArrowRight, X } from "lucide-react";
+import { Sparkles, Receipt, Users, Share2, ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useKrumStore } from "@/hooks/useKrumStore";
 import KrumLogo, { KrumWordmark } from "@/components/KrumLogo";
@@ -23,8 +23,21 @@ export default function WorkspacePage() {
   const [showSettings, setShowSettings] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [focusRequest, setFocusRequest] = useState<{
+    tab: "items" | "crew";
+    seq: number;
+  }>({ tab: "items", seq: 0 });
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const settingsInputRef = useRef<HTMLInputElement>(null);
+  const shouldFocusApiKeyRef = useRef(false);
+
+  useEffect(() => {
+    if (showSettings && shouldFocusApiKeyRef.current) {
+      settingsInputRef.current?.focus();
+      shouldFocusApiKeyRef.current = false;
+    }
+  }, [showSettings]);
 
   useEffect(() => {
     if (store.isReadOnly) return;
@@ -62,6 +75,37 @@ export default function WorkspacePage() {
     setActiveTab(tab);
     setMobileView((prev) => (prev === "canvas" ? prev : tab));
   }, []);
+
+  const navigateToAddItem = useCallback(() => {
+    setActiveTab("items");
+    setMobileView("items");
+    setLayoutMode((prev) => (prev === "canvas" ? "split" : prev));
+    setFocusRequest((prev) => ({ tab: "items", seq: prev.seq + 1 }));
+  }, []);
+
+  const navigateToAddCrew = useCallback(() => {
+    setActiveTab("crew");
+    setMobileView("crew");
+    setLayoutMode((prev) => (prev === "canvas" ? "split" : prev));
+    setFocusRequest((prev) => ({ tab: "crew", seq: prev.seq + 1 }));
+  }, []);
+
+  const navigateToCanvas = useCallback(() => {
+    setMobileView("canvas");
+    setLayoutMode((prev) => (prev === "manage" ? "split" : prev));
+  }, []);
+
+  const navigateToRecap = useCallback(() => {
+    setActiveTab("recap");
+    setMobileView("recap");
+    setLayoutMode((prev) => (prev === "canvas" ? "split" : prev));
+  }, []);
+
+  const handleLoadSampleBill = useCallback(() => {
+    setSelectedItemId(null);
+    store.loadSampleBill();
+    notify(t("onboarding_sample_loaded"));
+  }, [store, notify, t]);
 
   // Keep selectedItemId valid if item is deleted or bill switches
   const validSelectedItemId = store.activeBill.items.some(
@@ -163,7 +207,7 @@ export default function WorkspacePage() {
 
             <button
               type="button"
-              onClick={() => store.createNewBill(t("new_bill_default"))}
+              onClick={() => store.createNewBill("")}
               className="krum-btn-primary py-2.5 px-3.5 text-xs inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
             >
               <span>{t("readonly_promo_cta_prefix")}</span>
@@ -192,7 +236,10 @@ export default function WorkspacePage() {
         layoutMode={layoutMode}
         showSettings={showSettings}
         onChangeLayoutMode={setLayoutMode}
-        onToggleSettings={() => setShowSettings((prev) => !prev)}
+        onToggleSettings={() => {
+          shouldFocusApiKeyRef.current = false;
+          setShowSettings((prev) => !prev);
+        }}
         onSwitchBill={(id) => {
           setSelectedItemId(null);
           store.switchBill(id);
@@ -209,7 +256,7 @@ export default function WorkspacePage() {
         onOpenShareDialog={() => setShareDialogOpen(true)}
       />
 
-      {/* Collapsible API Key Settings Panel (accessible across all layout modes) */}
+      {/* Collapsible Settings Panel (Language + API Key, accessible across all layout modes) */}
       {showSettings && (
         <div
           className="px-4 py-3 shrink-0"
@@ -218,43 +265,62 @@ export default function WorkspacePage() {
             borderBottom: "1px solid var(--krum-border)",
           }}
         >
-          <div className="max-w-3xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="text-xs font-bold">{t("settings_title")}</h3>
-              <p
-                className="text-xs leading-relaxed mt-0.5"
-                style={{ color: "var(--krum-muted)" }}
-              >
-                {t("settings_desc")}
-              </p>
+          <div className="max-w-3xl mx-auto flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-bold" style={{ color: "var(--krum-ink)" }}>
+                  {t("settings_lang_label")}
+                </p>
+                <p className="text-xs mt-0.5" style={{ color: "var(--krum-muted)" }}>
+                  {t("settings_lang_desc")}
+                </p>
+              </div>
+              <LanguageToggle />
             </div>
-            <div className="flex items-center gap-2 shrink-0 sm:w-[340px]">
-              <input
-                type="password"
-                value={store.geminiApiKey}
-                onChange={(e) => store.setGeminiApiKey(e.target.value)}
-                placeholder={t("settings_placeholder")}
-                aria-label={t("settings_placeholder")}
-                className="krum-input krum-mono flex-1 min-w-0"
-              />
-              {store.geminiApiKey && (
-                <button
-                  type="button"
-                  onClick={() => store.setGeminiApiKey("")}
-                  className="krum-btn-secondary h-[var(--krum-control-h)] px-3 text-xs shrink-0"
-                  style={{ color: "var(--krum-danger-fg)" }}
+
+            <div
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2.5"
+              style={{ borderTop: "1px solid var(--krum-border)" }}
+            >
+              <div className="min-w-0">
+                <h4 className="text-xs font-bold">{t("settings_title")}</h4>
+                <p
+                  className="text-xs leading-relaxed mt-0.5"
+                  style={{ color: "var(--krum-muted)" }}
                 >
-                  {t("settings_clear")}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setShowSettings(false)}
-                className="krum-btn-secondary w-[var(--krum-control-h)] h-[var(--krum-control-h)] inline-flex items-center justify-center shrink-0"
-                aria-label={t("share_dialog_close")}
-              >
-                <X className="size-4" />
-              </button>
+                  {t("settings_desc")}{" "}
+                  <a
+                    href="https://aistudio.google.com/apikey"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold underline underline-offset-2 whitespace-nowrap"
+                    style={{ color: "var(--krum-accent)" }}
+                  >
+                    {t("settings_get_key_link")}
+                  </a>
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 sm:w-[320px]">
+                <input
+                  ref={settingsInputRef}
+                  type="password"
+                  value={store.geminiApiKey}
+                  onChange={(e) => store.setGeminiApiKey(e.target.value)}
+                  placeholder={t("settings_placeholder")}
+                  aria-label={t("settings_placeholder")}
+                  className="krum-input krum-mono flex-1 min-w-0"
+                />
+                {store.geminiApiKey && (
+                  <button
+                    type="button"
+                    onClick={() => store.setGeminiApiKey("")}
+                    className="krum-btn-secondary h-[var(--krum-control-h)] px-3 text-xs shrink-0"
+                    style={{ color: "var(--krum-danger-fg)" }}
+                  >
+                    {t("settings_clear")}
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -275,9 +341,15 @@ export default function WorkspacePage() {
           selectedItemId={validSelectedItemId}
           geminiApiKey={store.geminiApiKey}
           shareDialogOpen={shareDialogOpen}
+          itemsFocusSignal={focusRequest.tab === "items" ? focusRequest.seq : 0}
+          crewFocusSignal={focusRequest.tab === "crew" ? focusRequest.seq : 0}
           onChangeTab={handleChangeTab}
+          onGoToCanvas={navigateToCanvas}
           onSetShareDialogOpen={setShareDialogOpen}
-          onRequireSettings={() => setShowSettings(true)}
+          onRequireSettings={() => {
+            shouldFocusApiKeyRef.current = true;
+            setShowSettings(true);
+          }}
           onSelectItem={setSelectedItemId}
           onBillNameChange={store.setBillName}
           onDeleteActiveBill={() => {
@@ -344,6 +416,10 @@ export default function WorkspacePage() {
           onSplitItemWithAll={store.splitItemWithAll}
           onSplitUnassignedItems={store.splitUnassignedItemsEqually}
           onClearActiveBill={store.clearActiveBill}
+          onStartAddItem={navigateToAddItem}
+          onStartAddCrew={navigateToAddCrew}
+          onLoadSampleBill={handleLoadSampleBill}
+          onGoToRecap={navigateToRecap}
         />
       </main>
 
@@ -382,11 +458,20 @@ export default function WorkspacePage() {
         </button>
         <button
           type="button"
-          className="krum-mobile-nav-item"
+          className="krum-mobile-nav-item relative"
           aria-pressed={mobileView === "recap"}
           onClick={() => handleMobileNav("recap")}
         >
-          <Share2 className="size-4" />
+          <span className="relative inline-flex items-center justify-center">
+            <Share2 className="size-4" />
+            {store.split.isSplitComplete && (
+              <span
+                className="w-1.5 h-1.5 rounded-full absolute -top-0.5 -right-1.5"
+                style={{ background: "var(--krum-success-fg)" }}
+                aria-hidden="true"
+              />
+            )}
+          </span>
           <span>{t("tab_recap")}</span>
         </button>
       </nav>

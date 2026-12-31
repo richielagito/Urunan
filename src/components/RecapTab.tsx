@@ -1,4 +1,15 @@
-import { Share2, Download, Copy, Check, QrCode, CheckCircle2, Circle } from "lucide-react";
+import {
+  Share2,
+  Download,
+  Copy,
+  Check,
+  QrCode,
+  CheckCircle2,
+  Circle,
+  Receipt,
+  Users,
+  AlertCircle,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BillSession, SplitCalculation } from "@/types/bill";
@@ -16,6 +27,10 @@ interface RecapTabProps {
   onOpenQrDialog: () => void;
   onCopyPayment: (text: string, isAccountNumber?: boolean) => void;
   onToggleParticipantSettled: (participantId: string) => void;
+  onGoToItems?: () => void;
+  onGoToCrew?: () => void;
+  onGoToCanvas?: () => void;
+  onSplitUnassignedItems?: () => void;
 }
 
 export default function RecapTab({
@@ -29,6 +44,10 @@ export default function RecapTab({
   onOpenQrDialog,
   onCopyPayment,
   onToggleParticipantSettled,
+  onGoToItems,
+  onGoToCrew,
+  onGoToCanvas,
+  onSplitUnassignedItems,
 }: RecapTabProps) {
   const { t } = useTranslation();
   const [copiedLink, setCopiedLink] = useState(false);
@@ -51,22 +70,123 @@ export default function RecapTab({
     copiedTimerRef.current = window.setTimeout(() => setCopiedLink(false), 1800);
   };
 
-  return (
-    <div
-      className={
-        isExpandedLayout
-          ? "p-5 grid grid-cols-1 md:grid-cols-[1.15fr_0.85fr] gap-5 items-start"
-          : "p-4 flex flex-col gap-4"
-      }
-    >
-      <ShareRecapCard
-        bill={bill}
-        split={split}
-        expandable
-        onCopyPayment={onCopyPayment}
-      />
+  const missingItems = bill.items.length === 0;
+  const missingCrew = bill.participants.length === 0;
 
-      <div className="flex flex-col gap-4">
+  if (missingItems || missingCrew) {
+    const emptyDesc =
+      missingItems && missingCrew
+        ? t("recap_empty_need_both")
+        : missingItems
+          ? t("recap_empty_need_items")
+          : t("recap_empty_need_crew");
+
+    return (
+      <div className="p-4 sm:p-6">
+        <div className="krum-card p-6 text-center max-w-sm mx-auto flex flex-col items-center gap-3">
+          <span
+            className="w-11 h-11 rounded-full inline-flex items-center justify-center"
+            style={{
+              background: "var(--krum-accent-soft)",
+              color: "var(--krum-accent)",
+            }}
+          >
+            {missingItems ? <Receipt className="size-5" /> : <Users className="size-5" />}
+          </span>
+          <div className="flex flex-col gap-1">
+            <h3 className="text-sm font-extrabold" style={{ color: "var(--krum-ink)" }}>
+              {t("recap_empty_title")}
+            </h3>
+            <p className="text-xs leading-relaxed" style={{ color: "var(--krum-muted)" }}>
+              {emptyDesc}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            {missingItems && onGoToItems && (
+              <button
+                type="button"
+                onClick={onGoToItems}
+                className="krum-btn-primary h-[var(--krum-control-h)] px-4 text-xs inline-flex items-center gap-1.5"
+              >
+                <Receipt className="size-3.5" />
+                <span>{t("next_step_add_items_cta")}</span>
+              </button>
+            )}
+            {missingCrew && onGoToCrew && (
+              <button
+                type="button"
+                onClick={onGoToCrew}
+                className={`${missingItems ? "krum-btn-secondary" : "krum-btn-primary"} h-[var(--krum-control-h)] px-4 text-xs inline-flex items-center gap-1.5`}
+              >
+                <Users className="size-3.5" />
+                <span>{t("next_step_add_crew_cta")}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const partialBanner = !split.isSplitComplete ? (
+    <div
+      className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+      style={{
+        background: "var(--krum-warn-bg)",
+        color: "var(--krum-warn-fg)",
+        border: "1px solid color-mix(in srgb, var(--krum-warn-fg) 22%, transparent)",
+        borderRadius: "var(--krum-radius-md)",
+      }}
+    >
+      <div className="flex items-center gap-2 min-w-0">
+        <AlertCircle className="size-4 shrink-0" />
+        <span className="font-semibold">
+          {t("recap_partial_banner", { count: split.unassignedItemCount })}
+        </span>
+      </div>
+      <div className="flex items-center gap-2 shrink-0">
+        {onSplitUnassignedItems && (
+          <button
+            type="button"
+            onClick={onSplitUnassignedItems}
+            className="bg-transparent border-0 p-0 text-xs font-bold underline cursor-pointer"
+            style={{ color: "var(--krum-warn-fg)" }}
+          >
+            {t("split_unassigned_btn")}
+          </button>
+        )}
+        {onGoToCanvas && (
+          <button
+            type="button"
+            onClick={onGoToCanvas}
+            className="krum-btn-secondary px-2.5 py-1 text-xs"
+          >
+            {t("next_step_go_canvas_cta")}
+          </button>
+        )}
+      </div>
+    </div>
+  ) : null;
+
+  return (
+    <div className={isExpandedLayout ? "p-5 flex flex-col gap-4" : "p-4 flex flex-col gap-4"}>
+      {partialBanner}
+      <div
+        className={
+          isExpandedLayout
+            ? "grid grid-cols-1 md:grid-cols-[1.15fr_0.85fr] gap-5 items-start"
+            : "flex flex-col gap-4"
+        }
+      >
+        <ShareRecapCard
+          bill={bill}
+          split={split}
+          expandable
+          onCopyPayment={onCopyPayment}
+        />
+
+        <div className="flex flex-col gap-4">
         {/* Settlement transfers with Paid / Lunas checklist */}
         <div
           className="p-3.5 flex flex-col gap-2.5"
@@ -203,6 +323,7 @@ export default function RecapTab({
               <span>{t("show_qr_btn")}</span>
             </button>
           </div>
+        </div>
         </div>
       </div>
     </div>

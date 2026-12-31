@@ -74,24 +74,21 @@ export function createStarterBill(): BillSession {
   };
 }
 
-function createEmptyBill(title: string): BillSession {
+function createEmptyBill(title = ""): BillSession {
   const now = new Date().toISOString();
   return {
     id: makeId("bill"),
     billName: title,
     createdAt: now,
     updatedAt: now,
-    participants: [
-      { id: "p1", name: "Siti", emoji: "🦊", color: CERAMIC_COLORS[0] },
-      { id: "p2", name: "Budi", emoji: "🐼", color: CERAMIC_COLORS[1] },
-    ],
+    participants: [],
     items: [],
     tethers: [],
     tax: 0,
     serviceCharge: 0,
     discount: 0,
     otherFees: 0,
-    payerId: "p1",
+    payerId: null,
     paymentNote: "",
   };
 }
@@ -177,10 +174,10 @@ function loadInitialStoreState(): {
   friendPresets: FriendGroupPreset[];
 } {
   if (typeof window === "undefined") {
-    const starter = createStarterBill();
+    const empty = createEmptyBill("");
     return {
-      bills: [starter],
-      activeBillId: starter.id,
+      bills: [empty],
+      activeBillId: empty.id,
       sharedBill: null,
       isReadOnly: false,
       geminiApiKey: "",
@@ -205,7 +202,7 @@ function loadInitialStoreState(): {
       }
     }
   } catch {
-    // Fall through to migration / starter bill
+    // Fall through to migration / empty bill
   }
 
   if (!bills) {
@@ -214,9 +211,9 @@ function loadInitialStoreState(): {
       bills = [migrated];
       activeBillId = migrated.id;
     } else {
-      const starter = createStarterBill();
-      bills = [starter];
-      activeBillId = starter.id;
+      const empty = createEmptyBill("");
+      bills = [empty];
+      activeBillId = empty.id;
     }
   }
 
@@ -380,7 +377,7 @@ export function useKrumStore() {
     }
   }, []);
 
-  const createNewBill = useCallback((title = "Nongkrong Baru") => {
+  const createNewBill = useCallback((title = "") => {
     const newBill = createEmptyBill(title);
     const nextBills = [newBill, ...billsRef.current];
     billsRef.current = nextBills;
@@ -826,6 +823,19 @@ export function useKrumStore() {
     );
   }, [mutateActiveBill]);
 
+  const loadSampleBill = useCallback(() => {
+    if (isReadOnly) return;
+    mutateActiveBill((b) => {
+      const sample = createStarterBill();
+      return {
+        ...sample,
+        id: b.id,
+        createdAt: b.createdAt,
+        updatedAt: new Date().toISOString(),
+      };
+    }, true);
+  }, [isReadOnly, mutateActiveBill]);
+
   const saveCurrentCrewAsPreset = useCallback(
     (presetName: string): FriendGroupPreset | null => {
       if (isReadOnly) return null;
@@ -1016,6 +1026,7 @@ export function useKrumStore() {
     splitUnassignedItemsEqually,
     toggleParticipantSettled,
     clearActiveBill,
+    loadSampleBill,
     generateShareUrl,
   };
 }

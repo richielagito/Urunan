@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { ArrowRight, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { BillSession, SplitCalculation } from "@/types/bill";
 import type { ParsedItem } from "@/lib/gemini";
@@ -15,6 +15,7 @@ interface ItemsTabProps {
   geminiApiKey: string;
   isExpandedLayout?: boolean;
   canDeleteBill?: boolean;
+  focusSignal?: number;
   onSelectItem: (itemId: string | null) => void;
   onRequireSettings: () => void;
   onAddItem: (name: string, price: number, quantity: number) => string;
@@ -31,6 +32,8 @@ interface ItemsTabProps {
   onSetBillName: (value: string) => void;
   onDeleteActiveBill?: () => void;
   onNotify: (message: string) => void;
+  onGoToCrew?: () => void;
+  onGoToCanvas?: () => void;
 }
 
 export default function ItemsTab({
@@ -40,6 +43,7 @@ export default function ItemsTab({
   geminiApiKey,
   isExpandedLayout = false,
   canDeleteBill = false,
+  focusSignal = 0,
   onSelectItem,
   onRequireSettings,
   onAddItem,
@@ -56,11 +60,27 @@ export default function ItemsTab({
   onSetBillName,
   onDeleteActiveBill,
   onNotify,
+  onGoToCrew,
+  onGoToCanvas,
 }: ItemsTabProps) {
   const { t } = useTranslation();
   const [newName, setNewName] = useState("");
   const [newQty, setNewQty] = useState("1");
   const [newPrice, setNewPrice] = useState("");
+  const itemNameInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (focusSignal > 0) {
+      itemNameInputRef.current?.focus();
+    }
+  }, [focusSignal]);
+
+  const hasExtras =
+    bill.tax > 0 ||
+    bill.serviceCharge > 0 ||
+    bill.discount > 0 ||
+    bill.otherFees > 0;
+  const showCharges = bill.items.length > 0 || hasExtras;
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,7 +93,8 @@ export default function ItemsTab({
     setNewName("");
     setNewQty("1");
     setNewPrice("");
-    if (createdId) onSelectItem(createdId);
+    if (createdId && bill.participants.length > 0) onSelectItem(createdId);
+    itemNameInputRef.current?.focus();
   };
 
   const quickAddBlock = (
@@ -99,6 +120,7 @@ export default function ItemsTab({
             </div>
 
             <input
+              ref={itemNameInputRef}
               type="text"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
@@ -158,17 +180,53 @@ export default function ItemsTab({
         )}
       />
 
-      <ChargesAccordion
-        bill={bill}
-        itemSubtotal={split.itemSubtotal}
-        defaultOpen={isExpandedLayout}
-        onSetTax={onSetTax}
-        onSetServiceCharge={onSetServiceCharge}
-        onSetDiscount={onSetDiscount}
-        onSetOtherFees={onSetOtherFees}
-      />
+      {showCharges && (
+        <ChargesAccordion
+          bill={bill}
+          itemSubtotal={split.itemSubtotal}
+          defaultOpen={isExpandedLayout}
+          onSetTax={onSetTax}
+          onSetServiceCharge={onSetServiceCharge}
+          onSetDiscount={onSetDiscount}
+          onSetOtherFees={onSetOtherFees}
+        />
+      )}
     </div>
   );
+
+  const nextStepStrip =
+    bill.items.length > 0 && bill.participants.length === 0 && onGoToCrew ? (
+      <div className="krum-next-step-strip">
+        <span className="text-xs font-semibold" style={{ color: "var(--krum-ink)" }}>
+          {t("items_next_crew_hint", { count: bill.items.length })}
+        </span>
+        <button
+          type="button"
+          onClick={onGoToCrew}
+          className="krum-btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
+        >
+          <span>{t("next_step_add_crew_cta")}</span>
+          <ArrowRight className="size-3.5" />
+        </button>
+      </div>
+    ) : bill.items.length > 0 &&
+      bill.participants.length > 0 &&
+      split.unassignedItemCount > 0 &&
+      onGoToCanvas ? (
+      <div className="krum-next-step-strip min-[900px]:hidden">
+        <span className="text-xs font-semibold" style={{ color: "var(--krum-ink)" }}>
+          {t("items_next_canvas_hint", { count: split.unassignedItemCount })}
+        </span>
+        <button
+          type="button"
+          onClick={onGoToCanvas}
+          className="krum-btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
+        >
+          <span>{t("next_step_go_canvas_cta")}</span>
+          <ArrowRight className="size-3.5" />
+        </button>
+      </div>
+    ) : null;
 
   const itemsListBlock = (
     <div className="flex flex-col gap-2">
@@ -261,7 +319,10 @@ export default function ItemsTab({
   if (isExpandedLayout) {
     return (
       <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-[1.15fr_0.85fr] gap-5 items-start">
-        {itemsListBlock}
+        <div className="flex flex-col gap-4">
+          {itemsListBlock}
+          {nextStepStrip}
+        </div>
         {quickAddBlock}
       </div>
     );
@@ -271,6 +332,7 @@ export default function ItemsTab({
     <div className="p-4 flex flex-col gap-4">
       {quickAddBlock}
       {itemsListBlock}
+      {nextStepStrip}
       {mobileDeleteBlock}
     </div>
   );

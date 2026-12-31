@@ -16,7 +16,6 @@ import { useTranslation } from "react-i18next";
 import type { BillSession, SplitCalculation } from "@/types/bill";
 import { formatRupiah } from "@/lib/format";
 import KrumLogo, { KrumWordmark } from "@/components/KrumLogo";
-import LanguageToggle from "@/components/LanguageToggle";
 
 export type LayoutMode = "split" | "canvas" | "manage";
 
@@ -52,6 +51,7 @@ export default function TopWorkspaceBar({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const billInputRef = useRef<HTMLInputElement>(null);
+  const canShare = activeBill.items.length > 0 && activeBill.participants.length > 0;
 
   return (
     <header className="krum-topbar">
@@ -123,7 +123,7 @@ export default function TopWorkspaceBar({
 
           <button
             type="button"
-            onClick={() => onCreateBill(t("new_bill_default"))}
+            onClick={() => onCreateBill("")}
             className="krum-btn-secondary w-7 h-7 sm:w-auto sm:h-7 sm:px-2.5 text-xs inline-flex items-center justify-center gap-1 shrink-0"
             aria-label={t("new_bill")}
             title={t("new_bill")}
@@ -182,20 +182,29 @@ export default function TopWorkspaceBar({
         </button>
       </div>
 
-      {/* Right: Grand Total + Share + Language + Settings + Home (NO Undo) */}
-      <div className="flex items-center gap-2 shrink-0">
+      {/* Right: Grand Total + Share + Settings + Home (NO Undo) */}
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <div className="krum-desktop-only flex-col items-end leading-tight mr-1">
           <span
             className="text-[11px] font-semibold"
             style={{
-              color: split.isSplitComplete
-                ? "var(--krum-success-fg)"
-                : "var(--krum-warn-fg)",
+              color:
+                activeBill.items.length === 0
+                  ? "var(--krum-muted)"
+                  : activeBill.participants.length === 0
+                    ? "var(--krum-warn-fg)"
+                    : split.isSplitComplete
+                      ? "var(--krum-success-fg)"
+                      : "var(--krum-warn-fg)",
             }}
           >
-            {split.isSplitComplete
-              ? `✓ ${t("split_status_complete")}`
-              : t("split_status_partial", { count: split.unassignedItemCount })}
+            {activeBill.items.length === 0
+              ? t("bill_status_empty")
+              : activeBill.participants.length === 0
+                ? t("bill_status_need_crew")
+                : split.isSplitComplete
+                  ? `✓ ${t("split_status_complete")}`
+                  : t("split_status_partial", { count: split.unassignedItemCount })}
           </span>
           <span className="krum-mono text-sm font-bold tracking-tight">
             {formatRupiah(split.totalReceiptCost)}
@@ -205,13 +214,14 @@ export default function TopWorkspaceBar({
         <button
           type="button"
           onClick={onOpenShareDialog}
+          disabled={!canShare}
+          title={!canShare ? t("settle_disabled_tooltip") : t("settle_btn")}
+          aria-label={t("settle_btn")}
           className="krum-btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 shrink-0"
         >
           <Share2 className="size-3.5" />
           <span className="hidden sm:inline">{t("settle_btn")}</span>
         </button>
-
-        <LanguageToggle />
 
         <button
           type="button"

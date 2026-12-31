@@ -1,5 +1,5 @@
 import React from "react";
-import { X } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { BillSession, ReceiptItem } from "@/types/bill";
 import { formatRupiah, inferItemEmoji } from "@/lib/format";
@@ -12,6 +12,7 @@ interface QuickAssignDockProps {
   onToggleTether: (itemId: string, participantId: string) => void;
   onSplitItemWithAll: (itemId: string) => void;
   onClearItemTethers: (itemId: string) => void;
+  onGoToCrew?: () => void;
 }
 
 export default function QuickAssignDock({
@@ -22,6 +23,7 @@ export default function QuickAssignDock({
   onToggleTether,
   onSplitItemWithAll,
   onClearItemTethers,
+  onGoToCrew,
 }: QuickAssignDockProps) {
   const { t } = useTranslation();
 
@@ -49,45 +51,68 @@ export default function QuickAssignDock({
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {bill.participants.map((p) => {
-            const active = assignedIds.has(p.id);
-            return (
+        {bill.participants.length === 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2.5 text-xs">
+            <span style={{ color: "var(--krum-muted)" }}>
+              {t("dock_no_friends")}
+            </span>
+            {onGoToCrew && (
               <button
-                key={p.id}
                 type="button"
-                aria-pressed={active}
-                onClick={() => onToggleTether(item.id, p.id)}
-                className="krum-assign-chip"
-                style={{ "--chip-color": p.color } as React.CSSProperties}
+                onClick={() => {
+                  onClose();
+                  onGoToCrew();
+                }}
+                className="krum-btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1 shrink-0"
               >
-                <span>{p.emoji}</span>
-                <span>{p.name}</span>
-                {active && <span style={{ color: p.color }}>✓</span>}
+                <span>{t("next_step_add_crew_cta")}</span>
+                <ArrowRight className="size-3.5" />
               </button>
-            );
-          })}
-        </div>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-wrap gap-1.5">
+              {bill.participants.map((p) => {
+                const active = assignedIds.has(p.id);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onToggleTether(item.id, p.id)}
+                    className="krum-assign-chip"
+                    style={{ "--chip-color": p.color } as React.CSSProperties}
+                  >
+                    <span>{p.emoji}</span>
+                    <span>{p.name}</span>
+                    {active && <span style={{ color: p.color }}>✓</span>}
+                  </button>
+                );
+              })}
+            </div>
 
-        <div
-          className="flex items-center gap-2 pt-2"
-          style={{ borderTop: "1px solid var(--krum-border)" }}
-        >
-          <button
-            type="button"
-            onClick={() => onSplitItemWithAll(item.id)}
-            className="krum-btn-primary px-3 py-1.5 text-xs"
-          >
-            {t("split_all")}
-          </button>
-          <button
-            type="button"
-            onClick={() => onClearItemTethers(item.id)}
-            className="krum-btn-secondary px-3 py-1.5 text-xs"
-          >
-            {t("clear_links_btn")}
-          </button>
-        </div>
+            <div
+              className="flex items-center gap-2 pt-2"
+              style={{ borderTop: "1px solid var(--krum-border)" }}
+            >
+              <button
+                type="button"
+                onClick={() => onSplitItemWithAll(item.id)}
+                className="krum-btn-primary px-3 py-1.5 text-xs"
+              >
+                {t("split_all")}
+              </button>
+              <button
+                type="button"
+                onClick={() => onClearItemTethers(item.id)}
+                className="krum-btn-secondary px-3 py-1.5 text-xs"
+              >
+                {t("clear_links_btn")}
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

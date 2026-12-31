@@ -10,14 +10,30 @@ describe("useKrumStore", () => {
     window.history.replaceState(null, "", "/app");
   });
 
-  it("initializes with the starter bill when localStorage and URL hash are empty", () => {
+  it("initializes with a clean empty bill when localStorage and URL hash are empty and loads sample bill on demand", () => {
     const { result } = renderHook(() => useKrumStore());
     expect(result.current.isInitialized).toBe(true);
     expect(result.current.isReadOnly).toBe(false);
     expect(result.current.bills).toHaveLength(1);
+    expect(result.current.activeBill.billName).toBe("");
+    expect(result.current.activeBill.participants).toHaveLength(0);
+    expect(result.current.activeBill.items).toHaveLength(0);
+    expect(result.current.activeBill.payerId).toBeNull();
+
+    const emptyId = result.current.activeBillId;
+    act(() => {
+      result.current.loadSampleBill();
+    });
+    expect(result.current.activeBillId).toBe(emptyId);
     expect(result.current.activeBill.billName).toBe("Kopi & Bakmi Menteng");
     expect(result.current.activeBill.participants).toHaveLength(3);
     expect(result.current.activeBill.items).toHaveLength(3);
+
+    act(() => {
+      result.current.undo();
+    });
+    expect(result.current.activeBill.items).toHaveLength(0);
+    expect(result.current.activeBill.participants).toHaveLength(0);
   });
 
   it("migrates legacy urunan_session_state seamlessly", () => {
@@ -67,6 +83,10 @@ describe("useKrumStore", () => {
 
   it("supports CRUD, tether actions, split all, and undo", () => {
     const { result } = renderHook(() => useKrumStore());
+
+    act(() => {
+      result.current.loadSampleBill();
+    });
 
     let addedItemId = "";
     act(() => {
@@ -143,6 +163,7 @@ describe("useKrumStore", () => {
       result.current.toggleParticipantSettled("p2");
       result.current.setTax(99999);
       result.current.clearActiveBill();
+      result.current.loadSampleBill();
       expect(result.current.saveCurrentCrewAsPreset("Blocked Preset")).toBeNull();
       expect(result.current.applyFriendPreset("nonexistent")).toBeNull();
       result.current.deleteFriendPreset("nonexistent");
@@ -176,6 +197,10 @@ describe("useKrumStore", () => {
 
   it("splits only unassigned items with splitUnassignedItemsEqually and toggles settled state", () => {
     const { result } = renderHook(() => useKrumStore());
+
+    act(() => {
+      result.current.loadSampleBill();
+    });
 
     let newItemId = "";
     act(() => {
@@ -219,6 +244,10 @@ describe("useKrumStore", () => {
   it("supports saving, updating, replacing, merging, and deleting friend group presets", () => {
     const { result } = renderHook(() => useKrumStore());
 
+    act(() => {
+      result.current.loadSampleBill();
+    });
+
     // Update Siti with custom title before saving preset
     act(() => {
       result.current.updateParticipant("p1", "Siti", "🦊", "#E85D3F", "sopir");
@@ -243,11 +272,11 @@ describe("useKrumStore", () => {
     expect(result.current.friendPresets).toHaveLength(1);
     expect(result.current.friendPresets[0].members).toHaveLength(4);
 
-    // On a fresh bill without tethers -> replaces participants, payer, and paymentNote
+    // On a fresh bill without tethers -> starts empty and replaces participants, payer, and paymentNote
     act(() => {
       result.current.createNewBill("Ngopi Pagi");
     });
-    expect(result.current.activeBill.participants).toHaveLength(2);
+    expect(result.current.activeBill.participants).toHaveLength(0);
     let applyRes: ReturnType<typeof result.current.applyFriendPreset> = null;
     act(() => {
       applyRes = result.current.applyFriendPreset(presetId);

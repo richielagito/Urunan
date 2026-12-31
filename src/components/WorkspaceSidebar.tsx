@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { Receipt, Users, Share2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type {
@@ -28,7 +29,10 @@ interface WorkspaceSidebarProps {
   selectedItemId: string | null;
   geminiApiKey: string;
   shareDialogOpen: boolean;
+  itemsFocusSignal?: number;
+  crewFocusSignal?: number;
   onChangeTab: (tab: SidebarTab) => void;
+  onGoToCanvas?: () => void;
   onSetShareDialogOpen: (open: boolean) => void;
   onRequireSettings: () => void;
   onSelectItem: (itemId: string | null) => void;
@@ -133,7 +137,10 @@ export default function WorkspaceSidebar({
   selectedItemId,
   geminiApiKey,
   shareDialogOpen,
+  itemsFocusSignal = 0,
+  crewFocusSignal = 0,
   onChangeTab,
+  onGoToCanvas,
   onSetShareDialogOpen,
   onRequireSettings,
   onSelectItem,
@@ -180,8 +187,8 @@ export default function WorkspaceSidebar({
     onChangeTabRef.current = onChangeTab;
   }, [onChangeTab]);
 
-  // Sync hidden="until-found" find-in-page beforematch events
-  useEffect(() => {
+  // Sync hidden="until-found" find-in-page beforematch events synchronously before child focus effects
+  useLayoutEffect(() => {
     const panels: Array<{ key: SidebarTab; el: HTMLDivElement | null }> = [
       { key: "items", el: itemsPanelRef.current },
       { key: "crew", el: crewPanelRef.current },
@@ -385,6 +392,13 @@ export default function WorkspaceSidebar({
           >
             <Share2 className="size-3.5" />
             <span>{t("tab_recap")}</span>
+            {split.isSplitComplete && (
+              <span
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ background: "var(--krum-success-fg)" }}
+                aria-hidden="true"
+              />
+            )}
           </button>
         </div>
       </div>
@@ -404,6 +418,7 @@ export default function WorkspaceSidebar({
             geminiApiKey={geminiApiKey}
             isExpandedLayout={isExpandedLayout}
             canDeleteBill={canDeleteBill}
+            focusSignal={itemsFocusSignal}
             onSelectItem={onSelectItem}
             onRequireSettings={onRequireSettings}
             onAddItem={onAddItem}
@@ -420,6 +435,8 @@ export default function WorkspaceSidebar({
             onSetBillName={onBillNameChange}
             onDeleteActiveBill={onDeleteActiveBill}
             onNotify={onNotify}
+            onGoToCrew={() => onChangeTab("crew")}
+            onGoToCanvas={onGoToCanvas}
           />
         </div>
 
@@ -434,6 +451,7 @@ export default function WorkspaceSidebar({
             split={split}
             friendPresets={friendPresets}
             isExpandedLayout={isExpandedLayout}
+            focusSignal={crewFocusSignal}
             onAddParticipant={onAddParticipant}
             onUpdateParticipant={onUpdateParticipant}
             onDeleteParticipant={onDeleteParticipant}
@@ -442,6 +460,8 @@ export default function WorkspaceSidebar({
             onDeletePreset={onDeletePreset}
             onSetPayerId={onSetPayerId}
             onSetPaymentNote={onSetPaymentNote}
+            onGoToItems={() => onChangeTab("items")}
+            onGoToCanvas={onGoToCanvas}
           />
         </div>
 
@@ -462,41 +482,51 @@ export default function WorkspaceSidebar({
             onOpenQrDialog={() => onSetShareDialogOpen(true)}
             onCopyPayment={handleCopyPayment}
             onToggleParticipantSettled={onToggleParticipantSettled}
+            onGoToItems={() => onChangeTab("items")}
+            onGoToCrew={() => onChangeTab("crew")}
+            onGoToCanvas={onGoToCanvas}
+            onSplitUnassignedItems={onSplitUnassignedItems}
           />
         </div>
       </div>
 
-      <ShareDialog
-        open={shareDialogOpen}
-        shareUrl={shareUrl}
-        isDownloadingImage={isDownloadingImage}
-        onClose={() => onSetShareDialogOpen(false)}
-        onCopyLink={handleCopyLink}
-        onShareBill={handleShareBill}
-        onDownloadImage={handleDownloadImage}
-      />
+      {typeof document !== "undefined" &&
+        createPortal(
+          <>
+            <ShareDialog
+              open={shareDialogOpen}
+              shareUrl={shareUrl}
+              isDownloadingImage={isDownloadingImage}
+              onClose={() => onSetShareDialogOpen(false)}
+              onCopyLink={handleCopyLink}
+              onShareBill={handleShareBill}
+              onDownloadImage={handleDownloadImage}
+            />
 
-      {/* Offscreen capture frame for high-DPI JPEG export */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: "fixed",
-          top: -9999,
-          left: -9999,
-          pointerEvents: "none",
-        }}
-      >
-        <div ref={captureRef} className="krum-capture-frame">
-          <ShareRecapCard
-            bill={activeBill}
-            split={split}
-            showBrandHeader
-            defaultExpanded
-            showWatermark
-            isStaticExport
-          />
-        </div>
-      </div>
+            {/* Offscreen capture frame for high-DPI JPEG export */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "fixed",
+                top: -9999,
+                left: -9999,
+                pointerEvents: "none",
+              }}
+            >
+              <div ref={captureRef} className="krum-capture-frame">
+                <ShareRecapCard
+                  bill={activeBill}
+                  split={split}
+                  showBrandHeader
+                  defaultExpanded
+                  showWatermark
+                  isStaticExport
+                />
+              </div>
+            </div>
+          </>,
+          document.body
+        )}
     </aside>
   );
 }
