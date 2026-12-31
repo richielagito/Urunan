@@ -35,17 +35,13 @@ export function CanvasEmptyOnboarding({
 
   return (
     <div className="absolute inset-0 z-10 flex items-center justify-center p-4 overflow-y-auto pointer-events-none">
-      <div className="krum-card-float krum-onboarding-card w-full max-w-[440px] p-5 sm:p-6 flex flex-col items-center text-center gap-4 pointer-events-auto my-auto">
-        <div className="flex flex-col items-center gap-2.5">
-          <KrumLogo size={26} showWordmark={false} />
-          <span
-            className="text-[11px] font-bold uppercase tracking-[0.08em]"
-            style={{ color: "var(--krum-accent)" }}
-          >
-            {t("onboarding_eyebrow")}
-          </span>
+      <div className="krum-onboarding-card w-full max-w-[440px] px-4 py-6 flex flex-col items-center text-center gap-5 my-auto">
+        <div className="flex flex-col items-center gap-3">
+          <div style={{ opacity: 0.9 }}>
+            <KrumLogo size={28} />
+          </div>
           <h2
-            className="text-xl sm:text-[26px] font-extrabold tracking-tight leading-tight text-balance"
+            className="text-2xl sm:text-[28px] font-extrabold tracking-tight leading-tight text-balance"
             style={{ color: "var(--krum-ink)" }}
           >
             <span>{t("onboarding_title_prefix")}</span>{" "}
@@ -55,11 +51,11 @@ export function CanvasEmptyOnboarding({
           </h2>
         </div>
 
-        <ol className="w-full grid grid-cols-1 sm:grid-cols-3 gap-2 text-left m-0 p-0 list-none">
+        <ol className="w-full grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 text-left m-0 p-0 list-none">
           {steps.map((step) => (
             <li key={step.num} className="krum-onboarding-step">
               <span
-                className="w-6 h-6 rounded-full inline-flex items-center justify-center text-xs font-extrabold shrink-0"
+                className="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-extrabold shrink-0"
                 style={{
                   background: "var(--krum-accent-soft)",
                   color: "var(--krum-accent)",
@@ -87,7 +83,7 @@ export function CanvasEmptyOnboarding({
         </ol>
 
         {(onStartAddItem || onStartAddCrew) && (
-          <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+          <div className="w-full max-w-[380px] grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 pointer-events-auto">
             {onStartAddItem && (
               <button
                 type="button"
@@ -113,11 +109,8 @@ export function CanvasEmptyOnboarding({
 
         {onLoadSampleBill && (
           <div
-            className="w-full pt-3 flex flex-wrap items-center justify-center gap-1.5 text-xs"
-            style={{
-              borderTop: "1px solid var(--krum-border)",
-              color: "var(--krum-muted)",
-            }}
+            className="flex flex-wrap items-center justify-center gap-1.5 text-xs pointer-events-auto"
+            style={{ color: "var(--krum-muted)" }}
           >
             <span>{t("onboarding_sample_prefix")}</span>
             <button

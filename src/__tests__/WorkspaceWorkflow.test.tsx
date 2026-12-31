@@ -6,6 +6,7 @@ import { setAppLanguage } from "@/lib/i18n";
 import CrewTab from "@/components/CrewTab";
 import RecapTab from "@/components/RecapTab";
 import TopWorkspaceBar from "@/components/TopWorkspaceBar";
+import WorkspacePage from "@/pages/WorkspacePage";
 import { calculateSplit } from "@/lib/splitMath";
 import type { BillSession } from "@/types/bill";
 
@@ -137,7 +138,7 @@ describe("New-user workspace workflow", () => {
     expect(onGoToCanvas).toHaveBeenCalledTimes(1);
   });
 
-  it("disables Selesaikan and shows Bill baru instead of 0 unassigned when TopWorkspaceBar bill is empty", () => {
+  it("disables Selesaikan, omits LanguageToggle, and shows Bill baru when TopWorkspaceBar bill is empty", () => {
     render(
       <MemoryRouter>
         <TopWorkspaceBar
@@ -159,6 +160,28 @@ describe("New-user workspace workflow", () => {
 
     expect(screen.getByText("Bill baru")).toBeInTheDocument();
     expect(screen.queryByText(/0 item belum dibagi/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "ID" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "EN" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Selesaikan" })).toBeDisabled();
+  });
+
+  it("moves LanguageToggle inside WorkspacePage Settings panel and switches language without focusing the API key input", () => {
+    window.history.replaceState(null, "", "/app");
+    render(
+      <MemoryRouter>
+        <WorkspacePage />
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByRole("button", { name: "EN" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Pengaturan" }));
+
+    expect(screen.getByText("Bahasa")).toBeInTheDocument();
+    const apiKeyInput = screen.getByPlaceholderText("Tempel Gemini API Key di sini");
+    expect(document.activeElement).not.toBe(apiKeyInput);
+
+    fireEvent.click(screen.getByRole("button", { name: "EN" }));
+    expect(screen.getByText("Language")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
   });
 });

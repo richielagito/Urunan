@@ -1543,10 +1543,10 @@
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    padding: 9px 10px;
-    border-radius: var(--krum-radius-sm);
-    background: var(--krum-surface-subtle);
-    border: 1px solid var(--krum-border);
+    padding: 0 4px;
+    max-width: 240px;
+    margin: 0 auto;
+    width: 100%;
   }
 
   @media (min-width: 640px) {
@@ -1555,7 +1555,8 @@
       align-items: center;
       text-align: center;
       gap: 6px;
-      padding: 10px 8px;
+      padding: 0 4px;
+      max-width: none;
     }
   }
 

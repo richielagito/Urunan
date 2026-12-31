@@ -97,7 +97,10 @@ const resources = {
       // Workspace chrome
       undo: "Undo",
       home_tooltip: "Halaman Utama",
-      settings_tooltip: "Pengaturan API Key",
+      settings_tooltip: "Pengaturan",
+      settings_panel_title: "Pengaturan",
+      settings_lang_label: "Bahasa",
+      settings_lang_desc: "Pilih bahasa tampilan aplikasi.",
       settings_title: "Gemini API Key (BYOK)",
       settings_desc:
         "API key Google AI Studio kamu disimpan lokal di browser ini dan dikirim langsung ke endpoint resmi Google Gemini.",
@@ -458,7 +461,10 @@ const resources = {
       // Workspace chrome
       undo: "Undo",
       home_tooltip: "Home Page",
-      settings_tooltip: "API Key Settings",
+      settings_tooltip: "Settings",
+      settings_panel_title: "Settings",
+      settings_lang_label: "Language",
+      settings_lang_desc: "Choose your display language.",
       settings_title: "Gemini API Key (BYOK)",
       settings_desc:
         "Your Google AI Studio API key stays locally in this browser and is sent directly to Google Gemini's official endpoint.",

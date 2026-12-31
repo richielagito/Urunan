@@ -505,7 +505,7 @@ describe("PhysicsCanvas onboarding & partial states", () => {
     const onStartAddCrew = vi.fn();
     const onLoadSampleBill = vi.fn();
 
-    const { rerender } = render(
+    const { container, rerender } = render(
       <PhysicsCanvas
         bill={EMPTY_BILL}
         split={calculateSplit(EMPTY_BILL)}
@@ -523,6 +523,9 @@ describe("PhysicsCanvas onboarding & partial states", () => {
       />
     );
 
+    expect(container.querySelector(".krum-onboarding-card")).not.toBeNull();
+    expect(container.querySelector(".krum-onboarding-card.krum-card-float")).toBeNull();
+    expect(container.querySelector(".krum-card-float")).toBeNull();
     expect(screen.queryByRole("button", { name: /Zoom in|Perbesar/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Arrange|Rapikan/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Clear|Kosongkan/i })).not.toBeInTheDocument();

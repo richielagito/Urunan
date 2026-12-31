@@ -30,10 +30,12 @@ export default function WorkspacePage() {
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const settingsInputRef = useRef<HTMLInputElement>(null);
+  const shouldFocusApiKeyRef = useRef(false);
 
   useEffect(() => {
-    if (showSettings) {
+    if (showSettings && shouldFocusApiKeyRef.current) {
       settingsInputRef.current?.focus();
+      shouldFocusApiKeyRef.current = false;
     }
   }, [showSettings]);
 
@@ -234,7 +236,10 @@ export default function WorkspacePage() {
         layoutMode={layoutMode}
         showSettings={showSettings}
         onChangeLayoutMode={setLayoutMode}
-        onToggleSettings={() => setShowSettings((prev) => !prev)}
+        onToggleSettings={() => {
+          shouldFocusApiKeyRef.current = false;
+          setShowSettings((prev) => !prev);
+        }}
         onSwitchBill={(id) => {
           setSelectedItemId(null);
           store.switchBill(id);
@@ -251,7 +256,7 @@ export default function WorkspacePage() {
         onOpenShareDialog={() => setShareDialogOpen(true)}
       />
 
-      {/* Collapsible API Key Settings Panel (accessible across all layout modes) */}
+      {/* Collapsible Settings Panel (Language + API Key, accessible across all layout modes) */}
       {showSettings && (
         <div
           className="px-4 py-3 shrink-0"
@@ -260,53 +265,79 @@ export default function WorkspacePage() {
             borderBottom: "1px solid var(--krum-border)",
           }}
         >
-          <div className="max-w-3xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="text-xs font-bold">{t("settings_title")}</h3>
-              <p
-                className="text-xs leading-relaxed mt-0.5"
-                style={{ color: "var(--krum-muted)" }}
-              >
-                {t("settings_desc")}{" "}
-                <a
-                  href="https://aistudio.google.com/apikey"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold underline underline-offset-2 whitespace-nowrap"
-                  style={{ color: "var(--krum-accent)" }}
-                >
-                  {t("settings_get_key_link")}
-                </a>
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0 sm:w-[340px]">
-              <input
-                ref={settingsInputRef}
-                type="password"
-                value={store.geminiApiKey}
-                onChange={(e) => store.setGeminiApiKey(e.target.value)}
-                placeholder={t("settings_placeholder")}
-                aria-label={t("settings_placeholder")}
-                className="krum-input krum-mono flex-1 min-w-0"
-              />
-              {store.geminiApiKey && (
-                <button
-                  type="button"
-                  onClick={() => store.setGeminiApiKey("")}
-                  className="krum-btn-secondary h-[var(--krum-control-h)] px-3 text-xs shrink-0"
-                  style={{ color: "var(--krum-danger-fg)" }}
-                >
-                  {t("settings_clear")}
-                </button>
-              )}
+          <div className="max-w-3xl mx-auto flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-extrabold tracking-tight" style={{ color: "var(--krum-ink)" }}>
+                {t("settings_panel_title")}
+              </h3>
               <button
                 type="button"
                 onClick={() => setShowSettings(false)}
-                className="krum-btn-secondary w-[var(--krum-control-h)] h-[var(--krum-control-h)] inline-flex items-center justify-center shrink-0"
+                className="krum-btn-secondary w-7 h-7 inline-flex items-center justify-center shrink-0"
                 aria-label={t("share_dialog_close")}
               >
-                <X className="size-4" />
+                <X className="size-3.5" />
               </button>
+            </div>
+
+            <div
+              className="flex items-center justify-between gap-3 pt-2.5"
+              style={{ borderTop: "1px solid var(--krum-border)" }}
+            >
+              <div className="min-w-0">
+                <p className="text-xs font-bold" style={{ color: "var(--krum-ink)" }}>
+                  {t("settings_lang_label")}
+                </p>
+                <p className="text-xs mt-0.5" style={{ color: "var(--krum-muted)" }}>
+                  {t("settings_lang_desc")}
+                </p>
+              </div>
+              <LanguageToggle />
+            </div>
+
+            <div
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2.5"
+              style={{ borderTop: "1px solid var(--krum-border)" }}
+            >
+              <div className="min-w-0">
+                <h4 className="text-xs font-bold">{t("settings_title")}</h4>
+                <p
+                  className="text-xs leading-relaxed mt-0.5"
+                  style={{ color: "var(--krum-muted)" }}
+                >
+                  {t("settings_desc")}{" "}
+                  <a
+                    href="https://aistudio.google.com/apikey"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold underline underline-offset-2 whitespace-nowrap"
+                    style={{ color: "var(--krum-accent)" }}
+                  >
+                    {t("settings_get_key_link")}
+                  </a>
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 sm:w-[320px]">
+                <input
+                  ref={settingsInputRef}
+                  type="password"
+                  value={store.geminiApiKey}
+                  onChange={(e) => store.setGeminiApiKey(e.target.value)}
+                  placeholder={t("settings_placeholder")}
+                  aria-label={t("settings_placeholder")}
+                  className="krum-input krum-mono flex-1 min-w-0"
+                />
+                {store.geminiApiKey && (
+                  <button
+                    type="button"
+                    onClick={() => store.setGeminiApiKey("")}
+                    className="krum-btn-secondary h-[var(--krum-control-h)] px-3 text-xs shrink-0"
+                    style={{ color: "var(--krum-danger-fg)" }}
+                  >
+                    {t("settings_clear")}
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -332,7 +363,10 @@ export default function WorkspacePage() {
           onChangeTab={handleChangeTab}
           onGoToCanvas={navigateToCanvas}
           onSetShareDialogOpen={setShareDialogOpen}
-          onRequireSettings={() => setShowSettings(true)}
+          onRequireSettings={() => {
+            shouldFocusApiKeyRef.current = true;
+            setShowSettings(true);
+          }}
           onSelectItem={setSelectedItemId}
           onBillNameChange={store.setBillName}
           onDeleteActiveBill={() => {

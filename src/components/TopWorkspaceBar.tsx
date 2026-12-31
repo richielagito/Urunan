@@ -16,7 +16,6 @@ import { useTranslation } from "react-i18next";
 import type { BillSession, SplitCalculation } from "@/types/bill";
 import { formatRupiah } from "@/lib/format";
 import KrumLogo, { KrumWordmark } from "@/components/KrumLogo";
-import LanguageToggle from "@/components/LanguageToggle";
 
 export type LayoutMode = "split" | "canvas" | "manage";
 
@@ -183,7 +182,7 @@ export default function TopWorkspaceBar({
         </button>
       </div>
 
-      {/* Right: Grand Total + Share + Language + Settings + Home (NO Undo) */}
+      {/* Right: Grand Total + Share + Settings + Home (NO Undo) */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <div className="krum-desktop-only flex-col items-end leading-tight mr-1">
           <span
@@ -223,8 +222,6 @@ export default function TopWorkspaceBar({
           <Share2 className="size-3.5" />
           <span className="hidden sm:inline">{t("settle_btn")}</span>
         </button>
-
-        <LanguageToggle />
 
         <button
           type="button"
